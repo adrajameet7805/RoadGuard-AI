@@ -1,0 +1,355 @@
+"""
+crud.py — all direct database access goes through here, so routers stay
+thin and the query logic (filters, pagination, aggregation) lives in one
+testable place.
+"""
+
+import datetime as dt
+import json
+from typing import List, Optional
+
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
+
+from app.db.models import Incident, AppSettings
+
+
+# ---------------------------------------------------------------------------
+# Incidents
+# ---------------------------------------------------------------------------
+
+def create_incident(db: Session, **kwargs) -> Incident:
+    # list fields are stored as JSON text in SQLite
+    for list_field in ("triggered_rules", "track_ids", "class_names"):
+        if list_field in kwargs and not isinstance(kwargs[list_field], str):
+            kwargs[list_field] = json.dumps(kwargs[list_field])
+
+    incident = Incident(**kwargs)
+    db.add(incident)
+    db.commit()
+    db.refresh(incident)
+    return incident
+
+
+def get_incident(db: Session, incident_id: str) -> Optional[Incident]:
+    return db.query(Incident).filter(Incident.id == incident_id).first()
+
+
+def update_incident_clip_path(db: Session, incident_id: str, clip_path: str) -> Optional[Incident]:
+    incident = get_incident(db, incident_id)
+    if incident:
+        incident.clip_path = clip_path
+        db.commit()
+        db.refresh(incident)
+    return incident
+
+
+def update_incident_status(db: Session, incident_id: str, status: str) -> Optional[Incident]:
+    incident = get_incident(db, incident_id)
+    if incident:
+        incident.status = status
+        incident.reviewed_at = dt.datetime.utcnow()
+        db.commit()
+        db.refresh(incident)
+    return incident
+
+
+# Server-side sorting. Severity is sorted by MEANING (Low < Medium < High), not alphabetically
+# (alphabetical would put High before Low before Medium).
+SORT_COLUMNS = {
+    "created_at": Incident.created_at,
+    "confidence": Incident.confidence,
+    "status": Incident.status,
+    "location": Incident.location_label,
+    "severity": case((Incident.severity == "High", 3), (Incident.severity == "Medium", 2), else_=1),
+}
+
+
+def _filtered_incidents_query(
+    db: Session,
+    severity: Optional[str] = None,
+    status: Optional[str] = None,
+    date_from: Optional[dt.datetime] = None,
+    date_to: Optional[dt.datetime] = None,
+    search: Optional[str] = None,
+    upload_id: Optional[str] = None,
+    camera_id: Optional[str] = None,
+    include_sample: bool = True,
+):
+    query = db.query(Incident)
+    if not include_sample:
+        query = query.filter(Incident.is_sample.is_(False))
+    if upload_id:
+        query = query.filter(Incident.upload_id == upload_id)
+    if camera_id:
+        query = query.filter(Incident.camera_id == camera_id)
+    if severity:
+        query = query.filter(Incident.severity == severity)
+    if status:
+        query = query.filter(Incident.status == status)
+    if date_from:
+        query = query.filter(Incident.created_at >= date_from)
+    if date_to:
+        query = query.filter(Incident.created_at <= date_to)
+    if search:
+        like = f"%{search}%"
+        # Matches the place, the source file, the incident ID, the rule label
+        # ("overlap + sudden stop") and the severity word, so the global search box
+        # finds an incident however the operator remembers it.
+        query = query.filter(
+            (Incident.location_label.like(like)) | (Incident.video_source.like(like))
+            | (Incident.id.like(like)) | (Incident.short_label.like(like))
+            | (Incident.severity.like(like))
+        )
+    return query
+
+
+def list_incidents(
+    db: Session,
+    severity: Optional[str] = None,
+    status: Optional[str] = None,
+    date_from: Optional[dt.datetime] = None,
+    date_to: Optional[dt.datetime] = None,
+    search: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 20,
+    upload_id: Optional[str] = None,
+    sort_by: str = "created_at",
+    sort_dir: str = "desc",
+):
+    query = _filtered_incidents_query(
+        db, severity=severity, status=status, date_from=date_from, date_to=date_to,
+        search=search, upload_id=upload_id,
+    )
+
+    total = query.count()
+    column = SORT_COLUMNS[sort_by]
+    primary = column.desc() if sort_dir == "desc" else column.asc()
+    items = (
+        # created_at then id break ties, so page 2 never repeats or skips a row of page 1
+        query.order_by(primary, Incident.created_at.desc(), Incident.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return items, total
+
+
+def _build_hotspots(rows, grid_precision: int = 3, top_n: Optional[int] = None) -> List[dict]:
+    """Group located incident rows into a coarse lat/lng grid to surface accident-prone zones."""
+    buckets: dict = {}
+    for lat, lng, label in rows:
+        key = (round(lat, grid_precision), round(lng, grid_precision))
+        if key not in buckets:
+            buckets[key] = {"lat": key[0], "lng": key[1], "label": label, "count": 0}
+        elif not buckets[key]["label"] and label:
+            buckets[key]["label"] = label
+        buckets[key]["count"] += 1
+    ordered = sorted(buckets.values(), key=lambda b: b["count"], reverse=True)
+    return ordered[:top_n] if top_n is not None else ordered
+
+
+def list_map_incidents(
+    db: Session,
+    severity: Optional[str] = None,
+    status: Optional[str] = None,
+    date_from: Optional[dt.datetime] = None,
+    date_to: Optional[dt.datetime] = None,
+    location: Optional[str] = None,
+    camera_id: Optional[str] = None,
+    include_sample: bool = True,
+):
+    query = _filtered_incidents_query(
+        db, severity=severity, status=status, date_from=date_from, date_to=date_to,
+        search=location, camera_id=camera_id, include_sample=include_sample,
+    )
+    rows = query.order_by(Incident.created_at.desc(), Incident.id).all()
+    located = [i for i in rows if i.location_lat is not None and i.location_lng is not None]
+    unlocated = [i for i in rows if i.location_lat is None or i.location_lng is None]
+    hotspots = _build_hotspots(
+        [(i.location_lat, i.location_lng, i.location_label) for i in located],
+    )
+    return located, unlocated, hotspots
+
+
+def list_incidents_for_export(db: Session, date_from=None, date_to=None) -> List[Incident]:
+    query = db.query(Incident)
+    if date_from:
+        query = query.filter(Incident.created_at >= date_from)
+    if date_to:
+        query = query.filter(Incident.created_at <= date_to)
+    return query.order_by(Incident.created_at.desc()).all()
+
+
+# ---------------------------------------------------------------------------
+# Analytics
+# ---------------------------------------------------------------------------
+
+def _analytics_query(db: Session, include_sample: bool = True):
+    q = db.query(Incident)
+    if not include_sample:
+        q = q.filter(Incident.is_sample.is_(False))
+    return q
+
+
+def count_total_incidents(db: Session, include_sample: bool = True) -> int:
+    return _analytics_query(db, include_sample).count()
+
+
+def count_sample_incidents(db: Session) -> int:
+    return db.query(Incident).filter(Incident.is_sample.is_(True)).count()
+
+
+def count_by_severity(db: Session, include_sample: bool = True) -> dict:
+    rows = (
+        _analytics_query(db, include_sample)
+        .with_entities(Incident.severity, func.count(Incident.id))
+        .group_by(Incident.severity)
+        .all()
+    )
+    result = {"Low": 0, "Medium": 0, "High": 0}
+    for severity, count in rows:
+        result[severity] = count
+    return result
+
+
+def count_by_status(db: Session, include_sample: bool = True) -> dict:
+    rows = (
+        _analytics_query(db, include_sample)
+        .with_entities(Incident.status, func.count(Incident.id))
+        .group_by(Incident.status)
+        .all()
+    )
+    result = {"pending_review": 0, "confirmed": 0, "false_alarm": 0, "unverified": 0}
+    for status, count in rows:
+        result[status] = count
+    return result
+
+
+def average_confidence(db: Session, include_sample: bool = True) -> Optional[float]:
+    avg = _analytics_query(db, include_sample).with_entities(func.avg(Incident.confidence)).scalar()
+    return round(avg, 1) if avg is not None else None
+
+
+def average_response_time_seconds(db: Session, include_sample: bool = True) -> Optional[float]:
+    """Average time between detection (created_at) and human review (reviewed_at),
+    across incidents that have actually been reviewed."""
+    rows = (
+        _analytics_query(db, include_sample)
+        .with_entities(Incident.created_at, Incident.reviewed_at)
+        .filter(Incident.reviewed_at.isnot(None))
+        .all()
+    )
+    if not rows:
+        return None
+    deltas = [(reviewed - created).total_seconds() for created, reviewed in rows]
+    return round(sum(deltas) / len(deltas), 1)
+
+
+def incidents_per_day(db: Session, days: int = 14, tz_offset_minutes: int = 0, include_sample: bool = True) -> List[dict]:
+    local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
+    per_day = dict(
+        _analytics_query(db, include_sample)
+        .with_entities(func.strftime("%Y-%m-%d", local), func.count(Incident.id))
+        .group_by(func.strftime("%Y-%m-%d", local))
+        .all()
+    )
+    today = (dt.datetime.utcnow() + dt.timedelta(minutes=tz_offset_minutes)).date()
+    return [
+        {
+            "date": (today - dt.timedelta(days=i)).isoformat(),
+            "count": per_day.get((today - dt.timedelta(days=i)).isoformat(), 0),
+        }
+        for i in range(days - 1, -1, -1)
+    ]
+
+
+def incidents_by_hour_of_day(db: Session, tz_offset_minutes: int = 0, include_sample: bool = True) -> List[dict]:
+    local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
+    per_hour = dict(
+        _analytics_query(db, include_sample)
+        .with_entities(func.strftime("%H", local), func.count(Incident.id))
+        .group_by(func.strftime("%H", local))
+        .all()
+    )
+    return [{"hour": h, "count": per_hour.get(f"{h:02d}", 0)} for h in range(24)]
+
+
+def hotspot_locations(db: Session, grid_precision: int = 3, top_n: int = 10, include_sample: bool = True) -> List[dict]:
+    """Group incidents into a coarse lat/lng grid to find accident-prone zones."""
+    rows = (
+        _analytics_query(db, include_sample)
+        .with_entities(Incident.location_lat, Incident.location_lng, Incident.location_label)
+        .filter(Incident.location_lat.isnot(None), Incident.location_lng.isnot(None))
+        .all()
+    )
+    return _build_hotspots(rows, grid_precision=grid_precision, top_n=top_n)
+
+
+def count_unlocated_incidents(db: Session, include_sample: bool = True) -> int:
+    return (
+        _analytics_query(db, include_sample)
+        .filter((Incident.location_lat.is_(None)) | (Incident.location_lng.is_(None)))
+        .count()
+    )
+
+
+def analytics_distributions(db: Session, include_sample: bool = True) -> dict:
+    """Return vehicle-class counts and rule-score (confidence) histogram buckets."""
+    rows = _analytics_query(db, include_sample).with_entities(Incident.class_names, Incident.confidence).all()
+
+    class_counts: dict = {}
+    buckets = [
+        {"range": "0-19", "min": 0, "max": 19, "count": 0},
+        {"range": "20-39", "min": 20, "max": 39, "count": 0},
+        {"range": "40-59", "min": 40, "max": 59, "count": 0},
+        {"range": "60-79", "min": 60, "max": 79, "count": 0},
+        {"range": "80-100", "min": 80, "max": 100, "count": 0},
+    ]
+
+    for raw_classes, conf in rows:
+        if raw_classes:
+            try:
+                decoded = json.loads(raw_classes)
+            except (ValueError, TypeError):
+                decoded = []
+            for cls in {str(c).strip() for c in decoded if str(c).strip()}:
+                class_counts[cls] = class_counts.get(cls, 0) + 1
+
+        if conf is not None:
+            score = max(0.0, min(100.0, float(conf)))
+            idx = 4 if score >= 80 else int(score // 20)
+            buckets[idx]["count"] += 1
+
+    vehicle_classes = [
+        {"name": name, "count": count}
+        for name, count in sorted(class_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+    return {
+        "vehicle_classes": vehicle_classes,
+        "confidence_buckets": [{"range": b["range"], "count": b["count"]} for b in buckets],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Settings (single-row table)
+# ---------------------------------------------------------------------------
+
+def get_settings(db: Session) -> AppSettings:
+    settings = db.query(AppSettings).filter(AppSettings.id == 1).first()
+    if not settings:
+        settings = AppSettings(id=1, sensitivity=1.0, telegram_enabled=False, dark_mode_default=True)
+        db.add(settings)
+        db.commit()
+        db.refresh(settings)
+    return settings
+
+
+def update_settings(db: Session, **kwargs) -> AppSettings:
+    settings = get_settings(db)
+    for key, value in kwargs.items():
+        if value is not None and hasattr(settings, key):
+            setattr(settings, key, value)
+    db.commit()
+    db.refresh(settings)
+    return settings

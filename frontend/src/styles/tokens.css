@@ -1,0 +1,98 @@
+/*
+ * tokens.css — the single source of truth for colour.
+ *
+ * Values are stored as space-separated RGB channels ("8 13 24") so Tailwind can
+ * add opacity (bg-card/50). The hex is in each comment for traceability to the
+ * design spec. Dark is the default; `html.light` overrides every token.
+ *
+ * Semantic meaning is fixed everywhere:  red = danger,  amber = warning,  green = safe.
+ *
+ * Accessibility notes (enforced by src/styles/tokens.test.ts):
+ *  - Spec accent colours (#3B82F6, #EF4444, #8B5CF6) are exactly right for fills,
+ *    chart series, rings and dots, but fall below 4.5:1 as SMALL TEXT on the
+ *    elevated/hover surfaces in dark mode. So each accent has a `-text` variant
+ *    used for text; the base token is used for everything else.
+ *  - White text on a filled button uses the "-solid" tokens (#2563EB / #DC2626),
+ *    which reach AA. The brighter spec accents do not (3.7:1).
+ *  - `secondary` (violet) is only used for non-text accents; it is tested at 3:1.
+ */
+
+:root,
+html.dark {
+  color-scheme: dark;
+
+  /* surfaces */
+  --c-bg: 8 13 24;                 /* #080D18 background */
+  --c-sidebar: 11 18 32;           /* #0B1220 sidebar */
+  --c-card: 17 24 39;              /* #111827 card */
+  --c-elevated: 23 34 53;          /* #172235 elevated */
+  --c-hover: 30 44 69;             /* #1E2C45 hover / pressed (derived) */
+  --c-border: 38 52 73;            /* #263449 border */
+  --c-border-strong: 100 116 139;  /* #64748B form-control border, 3:1 (WCAG 1.4.11) */
+  --c-overlay: 2 6 18;             /* modal / drawer scrim */
+
+  /* brand + status: fills, rings, charts */
+  --c-primary: 59 130 246;         /* #3B82F6 */
+  --c-secondary: 139 92 246;       /* #8B5CF6 */
+  --c-danger: 239 68 68;           /* #EF4444 */
+  --c-warning: 245 158 11;         /* #F59E0B */
+  --c-success: 16 185 129;         /* #10B981 */
+
+  /* the same hues, tuned to read as text on every surface */
+  --c-primary-text: 96 165 250;    /* #60A5FA */
+  --c-secondary-text: 167 139 250; /* #A78BFA */
+  --c-danger-text: 248 113 113;    /* #F87171 */
+  --c-warning-text: 245 158 11;    /* #F59E0B */
+  --c-success-text: 16 185 129;    /* #10B981 */
+
+  /* filled buttons (white label) */
+  --c-primary-solid: 37 99 235;        /* #2563EB */
+  --c-primary-solid-hover: 29 78 216;  /* #1D4ED8 */
+  --c-danger-solid: 220 38 38;         /* #DC2626 */
+  --c-danger-solid-hover: 185 28 28;   /* #B91C1C */
+  --c-on-solid: 255 255 255;
+
+  /* text */
+  --c-text: 248 250 252;           /* #F8FAFC */
+  --c-text-2: 203 213 225;         /* #CBD5E1 secondary text (derived) */
+  --c-muted: 148 163 184;          /* #94A3B8 */
+
+  --shadow-elevate: 0 12px 32px -8px rgb(2 6 18 / 0.6);
+}
+
+html.light {
+  color-scheme: light;
+
+  --c-bg: 244 246 250;             /* #F4F6FA */
+  --c-sidebar: 237 241 247;        /* #EDF1F7 */
+  --c-card: 255 255 255;           /* #FFFFFF */
+  --c-elevated: 241 245 249;       /* #F1F5F9 */
+  --c-hover: 226 232 240;          /* #E2E8F0 */
+  --c-border: 211 219 231;         /* #D3DBE7 */
+  --c-border-strong: 100 116 139;  /* #64748B */
+  --c-overlay: 15 23 42;
+
+  --c-primary: 37 99 235;          /* #2563EB */
+  --c-secondary: 124 58 237;       /* #7C3AED */
+  --c-danger: 220 38 38;           /* #DC2626 */
+  --c-warning: 180 83 9;           /* #B45309 */
+  --c-success: 4 120 87;           /* #047857 */
+
+  --c-primary-text: 29 78 216;     /* #1D4ED8 */
+  --c-secondary-text: 109 40 217;  /* #6D28D9 */
+  --c-danger-text: 185 28 28;      /* #B91C1C */
+  --c-warning-text: 146 64 14;     /* #92400E */
+  --c-success-text: 6 95 70;       /* #065F46 */
+
+  --c-primary-solid: 37 99 235;
+  --c-primary-solid-hover: 29 78 216;
+  --c-danger-solid: 220 38 38;
+  --c-danger-solid-hover: 185 28 28;
+  --c-on-solid: 255 255 255;
+
+  --c-text: 15 23 42;              /* #0F172A */
+  --c-text-2: 51 65 85;            /* #334155 */
+  --c-muted: 71 85 105;            /* #475569 */
+
+  --shadow-elevate: 0 12px 32px -8px rgb(15 23 42 / 0.18);
+}

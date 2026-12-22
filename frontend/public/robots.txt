@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /about
+
+# Internal dashboard/tool pages aren't content pages — nothing sensitive
+# lives here in this demo, but they're not useful search results either.
+Disallow: /dashboard
+Disallow: /live
+Disallow: /map
+Disallow: /incidents
+Disallow: /analytics
+Disallow: /upload
+Disallow: /settings
+
+Sitemap: https://roadguard-ai.example.com/sitemap.xml

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Only the marketing/content pages are listed here — "/" and "/about".
+  The dashboard, live monitoring, map, incidents, analytics, upload and
+  settings pages are an authenticated-feel internal tool, not content
+  search engines should index (see robots.txt), so they're intentionally
+  left out of this sitemap even though they're public routes in this demo.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://roadguard-ai.example.com/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://roadguard-ai.example.com/about</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>

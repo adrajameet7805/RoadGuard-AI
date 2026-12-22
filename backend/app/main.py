@@ -1,0 +1,71 @@
+"""
+main.py — FastAPI application entrypoint.
+
+Run with:  uvicorn app.main:app --reload --port 8000
+Auto docs at:  http://localhost:8000/docs
+"""
+
+import asyncio
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from app.config import SNAPSHOTS_DIR, CLIPS_DIR
+from app.db.database import init_db
+from app.jobs import job_manager
+from app.middleware import UploadSizeLimitMiddleware
+from app.routers import upload, incidents, analytics, settings, ws
+from app.routers import uploads, cameras, config_api, telegram_api, system, ws_jobs, demo, overview
+from app.services import analysis_service
+
+app = FastAPI(
+    title="RoadGuard AI",
+    description="Intelligent road accident detection — final year project backend.",
+    version="1.0.0",
+)
+
+# Reject oversized uploads from the Content-Length header, before the body is received.
+app.add_middleware(UploadSizeLimitMiddleware)
+
+# Dev-friendly CORS: the React dev server runs on a different port.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Serve saved snapshots/clips directly so the frontend can <img>/<video> them.
+app.mount("/media/snapshots", StaticFiles(directory=str(SNAPSHOTS_DIR)), name="snapshots")
+app.mount("/media/clips", StaticFiles(directory=str(CLIPS_DIR)), name="clips")
+
+app.include_router(upload.router)
+app.include_router(incidents.router)
+app.include_router(analytics.router)
+app.include_router(settings.router)
+app.include_router(ws.router)
+# --- Phase 2 ---
+app.include_router(uploads.router)
+app.include_router(cameras.router)
+app.include_router(config_api.router)
+app.include_router(telegram_api.router)
+app.include_router(system.router)
+app.include_router(ws_jobs.router)
+# --- Phase 4 ---
+app.include_router(demo.router)
+app.include_router(overview.router)
+
+
+@app.on_event("startup")
+def on_startup():
+    init_db()
+    job_manager.bind_event_loop(asyncio.get_event_loop())
+    analysis_service.mark_interrupted_uploads()   # jobs cut off by a restart are marked failed
+    analysis_service.warm_up()                    # load YOLO in the background
+
+
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok", "service": "RoadGuard AI backend"}

@@ -1,0 +1,16 @@
+{
+  "accuracy": 85.7,
+  "precision": 75.0,
+  "recall": 100.0,
+  "f1_score": 85.7,
+  "confusion_matrix": {
+    "tp": 3,
+    "fp": 1,
+    "fn": 0,
+    "tn": 3
+  },
+  "sample_size": 7,
+  "evaluation_type": "synthetic_scenario_suite",
+  "served_by_api": false,
+  "note": "LEGACY SYNTHETIC FIXTURE — controlled synthetic scenarios, not real video footage, and NOT served by /api/analytics/evaluation (which reads data/evaluation/latest.json from evaluate.py). See eval_scenarios.py and docs/results-template.md."
+}

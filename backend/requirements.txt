@@ -1,0 +1,17 @@
+# RoadGuard AI — backend dependencies
+# All packages are free and open-source. No paid APIs, no API keys required.
+
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+sqlalchemy==2.0.35
+python-multipart==0.0.9      # required for FastAPI file uploads
+opencv-python-headless==4.10.0.84
+ultralytics==8.3.0            # YOLOv8, pretrained weights downloaded free on first run
+numpy==1.26.4
+requests==2.32.3              # used only for the optional free Telegram Bot API
+reportlab==4.2.5              # free PDF export for incident reports
+python-dotenv==1.0.1
+websockets==13.1
+imageio-ffmpeg==0.5.1         # bundles a free ffmpeg binary: re-encodes evidence clips to H.264 so browsers can play them
+psutil==6.0.0                 # CPU usage for the System Health widget

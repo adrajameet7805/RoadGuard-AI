@@ -1,0 +1,35 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+*.db
+*.sqlite
+*.sqlite3
+*.pt
+backend/.env
+.env
+.env.*
+!.env.example
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+
+# Generated runtime data (keep directory placeholders)
+data/uploads/*
+data/snapshots/*
+data/clips/*
+data/tracks/*
+data/evaluation/*
+!data/**/.gitkeep
+
+# OS / Editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080D18" />
+    <script>
+      /* Runs before first paint: apply the saved theme (dark | light | system), dark by default. */
+      (function () {
+        try {
+          var p = localStorage.getItem("roadguard-theme");
+          var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var t = p === "light" || p === "dark" ? p : p === "system" ? (dark ? "dark" : "light") : "dark";
+          var r = document.documentElement;
+          r.classList.remove("dark", "light");
+          r.classList.add(t);
+          r.style.colorScheme = t;
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute("content", t === "dark" ? "#080D18" : "#F4F6FA");
+        } catch (e) {}
+      })();
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Inter is self-hosted via @fontsource-variable/inter (imported in entry-client.tsx):
+         no third-party font request, works offline, and no layout shift from a late font swap. -->
+
+    <title>RoadGuard AI — real-time, explainable road accident detection</title>
+    <meta
+      name="description"
+      content="RoadGuard AI watches dashcam or CCTV footage, tracks every vehicle, and flags likely accidents in real time with an explainable confidence score — built entirely on free, open-source tools."
+    />
+    <link rel="canonical" href="https://roadguard-ai.example.com/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RoadGuard AI" />
+    <meta property="og:title" content="RoadGuard AI — real-time, explainable road accident detection" />
+    <meta
+      property="og:description"
+      content="RoadGuard AI watches dashcam or CCTV footage, tracks every vehicle, and flags likely accidents in real time with an explainable confidence score."
+    />
+    <meta property="og:url" content="https://roadguard-ai.example.com/" />
+    <meta property="og:image" content="https://roadguard-ai.example.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="RoadGuard AI — real-time, explainable road accident detection" />
+    <meta
+      name="twitter:description"
+      content="RoadGuard AI watches dashcam or CCTV footage, tracks every vehicle, and flags likely accidents in real time with an explainable confidence score."
+    />
+    <meta name="twitter:image" content="https://roadguard-ai.example.com/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "RoadGuard AI",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Any (runs in a web browser; backend requires Python)",
+        "description": "RoadGuard AI watches dashcam or CCTV footage, tracks every vehicle, and flags likely accidents in real time with an explainable confidence score — built entirely on free, open-source tools.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body class="bg-ink-900 text-text-primary font-sans antialiased">
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
