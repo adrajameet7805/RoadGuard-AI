@@ -1,0 +1,28 @@
+# RoadGuard AI — Integration Map (Phase 10+ Hook Points)
+
+Verified against the repository on `2026-12-22` (latest commit `2a4b490`, tag `p1-inspect-flags`).
+
+## Stack & Runtime Endpoints
+
+| Area | Verified Configuration | Source |
+|---|---|---|
+| **Frontend framework** | React `18.3.1` + TypeScript `5.6.2` + Vite `5.4.5` + Tailwind CSS `3.4.10` (`react-router-dom`, `recharts`, `leaflet`/`react-leaflet`, `framer-motion`, `lucide-react`) | `frontend/package.json` |
+| **API base URL config** | `BASE_URL = ""` (relative `/api/...` + `wsUrl()` from `window.location.host`); Vite dev proxy forwards `/api`, `/media`, `/ws` → `http://localhost:8000`. Relative URLs also in `upload.ts` (`POST /api/uploads`) and `useAppConfig.ts` (`/ws/jobs/healthcheck`). | `frontend/src/lib/api.ts`, `frontend/vite.config.ts`, `frontend/src/lib/upload.ts`, `frontend/src/hooks/useAppConfig.ts` |
+| **DB engine** | SQLite via SQLAlchemy `2.0.35` (`sqlite:///{DB_PATH}`, `check_same_thread=False`). `DB_PATH` defaults to `backend/roadguard.db` (overridable via `ROADGUARD_DB_PATH`). Additive SQL migrations in `backend/app/db/migrations/` (`0001`–`0003`) via `app/db/migrate.py`. | `backend/app/db/database.py`, `backend/app/config.py`, `backend/app/db/migrate.py` |
+| **Snapshot storage** | `SNAPSHOTS_DIR = DATA_DIR / "snapshots"` (`DATA_DIR` defaults to `<repo>/data`, overridable via `ROADGUARD_DATA_DIR`). Saved as JPEGs by `EvidenceRecorder.save_snapshot()`, recorded in `incidents.snapshot_path`, served via `/media/snapshots` and `GET /api/incidents/{id}/snapshot`. | `backend/app/config.py`, `backend/app/detection/evidence.py`, `backend/app/main.py`, `backend/app/routers/incidents.py` |
+
+---
+
+## Hook Points by Part (P1–P9)
+
+| Part | Phase | Backend Hook Points | DB / Migrations | Frontend Hook Points |
+|---|---|---|---|---|
+| **P1** | Ph10 — Inspect + feature flags | `backend/app/flags.py` (`FLAG_SPECS`, `is_enabled`, `all_flags`), `backend/app/routers/flags_api.py` (`GET /api/flags`), `MultiSignalDetector` (`DetectorConfig.inspect`), `StreamAnalyzer.feed`, `InspectWriter` (`track_store.py`), `analysis_service.py`, `GET /api/uploads/{id}/inspect` (`uploads.py`), `scripts/benchmark.py` (to add) | None (env-var flags + `.inspect.jsonl`) | `frontend/src/hooks/useFeatureFlags.ts`, `frontend/src/pages/Settings.tsx` |
+| **P2** | Ph12 — Probable cause + near-miss | `MultiSignalDetector` (`backend/app/detection/signals.py`), `AccidentAlert`, `explain.py`, `AlertSink.on_alert` (`backend/app/services/alerts.py`), `crud.py`, `schemas.py` (`IncidentOut`), `incidents.py` (status/type filtering) | Additive migration `0004` (`incidents.probable_cause`, `incidents.event_type` / `is_near_miss`) + `down/` | `frontend/src/lib/types.ts`, `frontend/src/components/incidents/IncidentDetail.tsx`, `IncidentsTable.tsx`, `IncidentFilters.tsx`, `LiveMonitoring` alert card |
+| **P3** | Ph14 — DBSCAN clustering | `crud.hotspot_locations` & `crud.list_map_incidents` (`backend/app/db/crud.py`), `backend/app/utils/geo.py` (`haversine_km`), `GET /api/incidents/map` (`incidents.py`), `GET /api/analytics/hotspots` (`analytics.py`) | None | `frontend/src/pages/IncidentMap.tsx`, `frontend/src/pages/Analytics.tsx` (optional cluster metadata / fallback badge) |
+| **P4** | Ph15 — Discord + Telegram alerts | `backend/app/utils/telegram.py`, new `backend/app/utils/discord.py`, `AlertSink` (`backend/app/services/alerts.py`), `backend/app/routers/telegram_api.py` (+ Discord test endpoint), `backend/app/routers/system.py` (`/api/system/health`) | None (secrets in env vars: `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) | `frontend/src/pages/Settings.tsx` (env status & test trigger; never reads/returns secrets) |
+| **P5** | Ph11 — Dual-detector | `backend/app/detection/detector.py` (`VehicleDetector`), `analysis_service.py` (`get_detector`, `_LockedDetector`), `StreamAnalyzer.feed` (`analyzer.py`), `signals.py` (score fusion gated by `dual_detector`) | Optional additive column (`incidents.model_score` / `detector_mode`) + `down/` | `frontend/src/components/incidents/IncidentDetail.tsx`, `frontend/src/pages/Dashboard.tsx` (system health model status) |
+| **P6** | Ph13 — Speed calibration | `backend/app/models/schemas_v2.py` (`CameraIn`/`CameraOut`), `backend/app/routers/cameras.py`, `MultiSignalDetector._speeds` (`signals.py`), `AlertSink.on_alert`, `explain.py` | Additive migration (`cameras` reference line / meters-per-pixel + `incidents.estimated_speed_kmh`) + `down/` | `frontend/src/components/settings/CameraManager.tsx` (calibration UI), `frontend/src/components/incidents/IncidentDetail.tsx` (`"Not available"` if uncalibrated) |
+| **P7** | Ph11b — Training pipeline | `backend/scripts/` (new training & dataset export scripts), `backend/evaluate.py` (`--fine-tuned-model` comparison) | None | `frontend/src/pages/Analytics.tsx` (evaluation comparison card) |
+| **P8** | Ph16 — ANPR + privacy | `backend/app/detection/analyzer.py` (`_annotated_snapshot`, `_handle_alert`), `backend/app/detection/evidence.py`, `AlertSink.on_alert` (`alerts.py`), `crud.py`, `schemas.py` | Additive migration (`incidents.detected_plates`, `incidents.plates_redacted`) + `down/` | `frontend/src/components/incidents/IncidentDetail.tsx`, `frontend/src/pages/Settings.tsx` (flag status + privacy notice) |
+| **P9** | Ph17+18 — Docs, `evaluate.py`, Vercel deploy | `backend/evaluate.py` (extend for P1–P8 flags/metrics), `backend/app/main.py` (CORS `ALLOWED_ORIGINS` env), `docs/`, `README.md` | None | `frontend/src/lib/api.ts`, `frontend/src/lib/upload.ts`, `frontend/src/hooks/useAppConfig.ts` (`VITE_API_BASE_URL` / WS base URL), `frontend/vercel.json` |
