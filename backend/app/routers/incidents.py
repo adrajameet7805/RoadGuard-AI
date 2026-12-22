@@ -37,6 +37,7 @@ def list_incidents(
     upload_id: Optional[str] = None,        # only the incidents found in one analysed video
     sort_by: Literal["created_at", "severity", "confidence", "status", "location"] = "created_at",
     sort_dir: Literal["asc", "desc"] = "desc",
+    near_miss: Literal["exclude", "include", "only"] = "exclude",
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -44,7 +45,7 @@ def list_incidents(
     items, total = crud.list_incidents(
         db, severity=severity, status=status, date_from=_naive_utc(date_from),
         date_to=_naive_utc(date_to), search=search, page=page, page_size=page_size, upload_id=upload_id,
-        sort_by=sort_by, sort_dir=sort_dir,
+        sort_by=sort_by, sort_dir=sort_dir, near_miss=near_miss,
     )
     return IncidentListOut(
         items=[IncidentOut.from_orm_decoded(i) for i in items],
@@ -126,10 +127,13 @@ def get_incident(incident_id: str, db: Session = Depends(get_db)):
 
 @router.patch("/{incident_id}/status", response_model=IncidentOut)
 def update_status(incident_id: str, payload: IncidentStatusUpdate, db: Session = Depends(get_db)):
+    existing = crud.get_incident(db, incident_id)
+    if not existing:
+        raise HTTPException(404, "Incident not found")
+    if existing.is_near_miss and payload.status == "confirmed":
+        raise HTTPException(409, "Near-miss events cannot be marked as confirmed accidents.")
     # change_status also writes the audit trail (action_history)
     incident = history.change_status(db, incident_id, payload.status, actor="operator", note=payload.note)
-    if not incident:
-        raise HTTPException(404, "Incident not found")
     return IncidentOut.from_orm_decoded(incident)
 
 

@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { IncidentQuery, PAGE_SIZES, dateRangeError, isFiltered } from "@/lib/incidentQuery";
 
 const field = "h-10 rounded-sm border border-line-strong bg-card px-3 text-sm text-fg placeholder:text-muted focus:border-primary focus:outline-none";
@@ -15,6 +16,8 @@ interface Props {
 
 export function IncidentFilters({ query, searchText, onSearchText, onChange, onClear, uploadName }: Props) {
   const rangeError = dateRangeError(query);
+  const { flags } = useFeatureFlags();
+  const showNearMiss = Boolean(flags.near_miss?.enabled || query.near_miss);
   return (
     <div role="search" aria-label="Filter incidents" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
@@ -37,6 +40,16 @@ export function IncidentFilters({ query, searchText, onSearchText, onChange, onC
             <option value="false_alarm">False alarm</option><option value="unverified">Unverified</option>
           </select>
         </div>
+        {showNearMiss && (
+          <div>
+            <label htmlFor="inc-near-miss" className="mb-1 block text-xs text-muted">Near-misses</label>
+            <select id="inc-near-miss" className={field} value={query.near_miss} onChange={(e) => onChange({ near_miss: e.target.value as IncidentQuery["near_miss"] })}>
+              <option value="">Accidents only</option>
+              <option value="include">Include near-misses</option>
+              <option value="only">Near-misses only</option>
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="inc-from" className="mb-1 block text-xs text-muted">From</label>
           <input id="inc-from" type="date" className={field} value={query.from} max={query.to || undefined} onChange={(e) => onChange({ from: e.target.value })} />

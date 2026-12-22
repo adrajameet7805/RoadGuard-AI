@@ -68,6 +68,9 @@ class Incident(Base):
     upload_id = Column(String, nullable=True, index=True)
     source_type = Column(String, nullable=True)            # webcam / uploaded_video / simulated_demo
     is_sample = Column(Boolean, nullable=False, default=False)  # True => shown with a "Sample data" label
+    # --- added in migration 0004 (Ph12 probable cause + near-miss) ---
+    probable_causes = Column(Text, nullable=True)          # JSON-encoded list[str] when flag ON
+    is_near_miss = Column(Boolean, nullable=False, default=False, index=True)
 
     @validates("severity")
     def validate_severity(self, key, value):

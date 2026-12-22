@@ -52,6 +52,7 @@ from app.config import (
     SEVERITY_THRESHOLDS,
     DEFAULT_SENSITIVITY,
 )
+from app.detection.causes import classify_causes
 from app.detection.explain import plain_explanation, short_label, ordered_rules
 from app.detection.tracker import Track, iou
 
@@ -73,11 +74,16 @@ class DetectorConfig:
     motion_lookback: int = 20          # how far back drop/stop memory reaches (points)
     direction_latch: int = 3           # a sharp turn stays active this many points
     inspect: bool = False              # Ph10: capture per-frame diagnostic trace when flag ON
+    probable_cause: bool = False       # Ph12a: classify probable causes via lookup table
+    near_miss: bool = False            # Ph12b: log sub-accident close calls (no alerts)
+    near_miss_min_score: float = 15.0
+    near_miss_max_score: float = 44.0
+    near_miss_persistence_frames: int = 4
 
 
 @dataclass
 class AccidentAlert:
-    """One alert = one accident. This is what gets stored as an incident."""
+    """One alert = one accident (or near-miss when is_near_miss=True)."""
     frame_index: int                   # frame at which persistence was satisfied
     timestamp: float                   # seconds into the video at that frame
     onset_frame: int                   # first frame of the suspicious episode
@@ -93,6 +99,8 @@ class AccidentAlert:
     persistence_frames: int
     bboxes: List[tuple] = field(default_factory=list)
     centroid: Tuple[float, float] = (0.0, 0.0)
+    probable_causes: Optional[List[str]] = None
+    is_near_miss: bool = False
 
 
 @dataclass
@@ -123,6 +131,8 @@ class MultiSignalDetector:
         self._pair_iou: Dict[FrozenSet[int], deque] = {}
         self._episodes: Dict[FrozenSet[int], _Episode] = {}
         self._recent_alerts: List[Tuple[float, float, float, FrozenSet[int]]] = []
+        self._near_miss_episodes: Dict[FrozenSet[int], _Episode] = {}
+        self._near_miss_recent: List[Tuple[float, float, float, FrozenSet[int]]] = []
         self.last_inspection: Optional[dict] = None
 
     def reset(self) -> None:
@@ -130,6 +140,8 @@ class MultiSignalDetector:
         self._pair_iou.clear()
         self._episodes.clear()
         self._recent_alerts.clear()
+        self._near_miss_episodes.clear()
+        self._near_miss_recent.clear()
         self.last_inspection = None
 
     # ------------------------------------------------------------------
@@ -230,15 +242,16 @@ class MultiSignalDetector:
         return groups
 
     # ---- cooldown -----------------------------------------------------
-    def _cooldown_blocks(self, centroid, key, ts) -> bool:
+    def _cooldown_blocks_in(self, recent: List[Tuple[float, float, float, FrozenSet[int]]], centroid, key, ts) -> bool:
         radius = self.cfg.cooldown_radius_px * (self.cfg.frame_width / REFERENCE_WIDTH)
-        self._recent_alerts = [
-            r for r in self._recent_alerts if ts - r[2] < self.cfg.cooldown_seconds
-        ]
-        for x, y, _t, old_key in self._recent_alerts:
+        recent[:] = [r for r in recent if ts - r[2] < self.cfg.cooldown_seconds]
+        for x, y, _t, old_key in recent:
             if (old_key & key) or math.hypot(centroid[0] - x, centroid[1] - y) <= radius:
                 return True
         return False
+
+    def _cooldown_blocks(self, centroid, key, ts) -> bool:
+        return self._cooldown_blocks_in(self._recent_alerts, centroid, key, ts)
 
     # ------------------------------------------------------------------
     def update(self, tracks: Dict[int, Track], frame_index: int, timestamp: float) -> List[AccidentAlert]:
@@ -300,6 +313,54 @@ class MultiSignalDetector:
                 self._recent_alerts.append((centroid[0], centroid[1], timestamp, key))
                 alerts.append(self._build_alert(key, ep, members, centroid, frame_index, timestamp))
         self._episodes = next_episodes
+
+        # Near-miss pipeline (Ph12b): only runs when near_miss flag is ON, never blocks accidents.
+        if cfg.near_miss:
+            lo = min(cfg.near_miss_min_score, cfg.near_miss_max_score)
+            hi = max(cfg.near_miss_min_score, cfg.near_miss_max_score)
+            nm_next: Dict[FrozenSet[int], _Episode] = {}
+            for key, rules in candidates:
+                if len(rules) >= cfg.min_signals or any(k & key for k in next_episodes):
+                    continue  # full accident candidate or shares tracks with one
+                cand_score = score_for_rules(rules)
+                if not (lo <= cand_score <= hi):
+                    continue
+                parents = [e for k, e in self._near_miss_episodes.items() if k & key]
+                if parents:
+                    base = max(parents, key=lambda e: e.count)
+                    ep = _Episode(
+                        count=base.count,
+                        onset_frame=min(p.onset_frame for p in parents),
+                        onset_ts=min(p.onset_ts for p in parents),
+                        alerted=any(p.alerted for p in parents),
+                        seen={k: v for p in parents for k, v in p.seen.items()},
+                    )
+                else:
+                    ep = _Episode(count=0, onset_frame=frame_index, onset_ts=timestamp)
+                ep.count += 1
+                ep.seen.update(rules)
+                nm_next[key] = ep
+
+                if ep.count >= cfg.near_miss_persistence_frames and not ep.alerted:
+                    ep.alerted = True
+                    ep_score = score_for_rules(ep.seen.keys())
+                    if not (lo <= ep_score <= hi):
+                        continue
+                    members = [active[t] for t in key if t in active]
+                    cents = [m.last_point.centroid for m in members]
+                    centroid = (sum(c[0] for c in cents) / len(cents), sum(c[1] for c in cents) / len(cents))
+                    if self._cooldown_blocks_in(self._near_miss_recent, centroid, key, timestamp):
+                        continue
+                    self._near_miss_recent.append((centroid[0], centroid[1], timestamp, key))
+                    alerts.append(
+                        self._build_alert(
+                            key, ep, members, centroid, frame_index, timestamp, is_near_miss=True
+                        )
+                    )
+            self._near_miss_episodes = nm_next
+        else:
+            self._near_miss_episodes.clear()
+
         if cfg.inspect:
             track_diag = {}
             for t, tr in active.items():
@@ -333,11 +394,21 @@ class MultiSignalDetector:
             self.last_inspection = None
         return alerts
 
-    def _build_alert(self, key, ep, members, centroid, frame_index, timestamp) -> AccidentAlert:
+    def _build_alert(
+        self, key, ep, members, centroid, frame_index, timestamp, *, is_near_miss: bool = False
+    ) -> AccidentAlert:
         rules = ordered_rules(ep.seen)
         score = score_for_rules(rules)
-        severity = severity_for_score(score)
+        severity = "Low" if is_near_miss else severity_for_score(score)
         classes = [m.class_name for m in members]
+        pers = self.cfg.near_miss_persistence_frames if is_near_miss else self.cfg.persistence_frames
+        causes = classify_causes(rules) if self.cfg.probable_cause else None
+        explanation = (
+            f"Near-miss logged (not an accident alert; {short_label(rules)}). "
+            + plain_explanation(rules, classes, severity, score, pers)
+            if is_near_miss
+            else plain_explanation(rules, classes, severity, score, pers)
+        )
         return AccidentAlert(
             frame_index=frame_index,
             timestamp=timestamp,
@@ -350,8 +421,10 @@ class MultiSignalDetector:
             confidence=score,
             severity=severity,
             short_label=short_label(rules),
-            plain_explanation=plain_explanation(rules, classes, severity, score, self.cfg.persistence_frames),
-            persistence_frames=self.cfg.persistence_frames,
+            plain_explanation=explanation,
+            persistence_frames=pers,
             bboxes=[m.last_point.bbox for m in members],
             centroid=centroid,
+            probable_causes=causes,
+            is_near_miss=is_near_miss,
         )

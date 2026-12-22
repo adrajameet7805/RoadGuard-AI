@@ -32,7 +32,7 @@ def overview(
     days: int = Query(14, ge=1, le=90),
     db: Session = Depends(get_db),
 ):
-    inc = db.query(Incident)
+    inc = db.query(Incident).filter(Incident.is_near_miss.is_(False))
     upl = db.query(Upload)
     if not include_sample:
         inc = inc.filter(Incident.is_sample.is_(False))
@@ -91,7 +91,7 @@ def overview(
             "accuracy": read_latest_evaluation(),
         },
         "sample": {
-            "incidents": db.query(Incident).filter(Incident.is_sample.is_(True)).count(),
+            "incidents": db.query(Incident).filter(Incident.is_sample.is_(True), Incident.is_near_miss.is_(False)).count(),
             "uploads": db.query(Upload).filter(Upload.is_sample.is_(True)).count(),
         },
         "latest_upload": _to_out(db, latest).model_dump(mode="json") if latest else None,

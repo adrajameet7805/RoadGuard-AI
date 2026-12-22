@@ -32,6 +32,8 @@ export interface Incident {
   is_sample?: boolean;
   snapshot_url?: string | null;
   clip_url?: string | null;
+  probable_causes?: string[] | null;
+  is_near_miss?: boolean;
 }
 
 export interface Camera {

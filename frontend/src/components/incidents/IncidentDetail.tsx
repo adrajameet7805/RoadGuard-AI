@@ -16,6 +16,7 @@ const ACTION_TEXT: Record<string, string> = {
   confirmed: "Confirmed as a real accident", marked_false_alarm: "Marked as a false alarm",
   expired_unverified: "Review time ran out: marked Unverified", reopened: "Reopened for review",
   telegram_sent: "Telegram alert sent", telegram_failed: "Telegram alert failed",
+  near_miss_logged: "Near-miss logged (excluded from accident totals)",
 };
 const SIGNAL_LABEL: Record<string, string> = {
   iou: "Overlap ratio", earlier_min_iou: "Overlap before contact", baseline_speed: "Speed before", speed_after: "Speed after",
@@ -63,6 +64,7 @@ export function IncidentDetail({ incident, history, loading, error, historyError
       <div className="flex flex-wrap items-center gap-2">
         <Badge severity={incident.severity}>{incident.severity}</Badge>
         <Badge status={incident.status} />
+        {incident.is_near_miss && <Badge className="border-warning/30 bg-warning/15 text-warning-text">Near-miss</Badge>}
         {a.isSample && <SampleBadge />}
         {incident.source_type && <SourceBadge source={incident.source_type} />}
       </div>
@@ -80,6 +82,16 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Rules that fired">
           {incident.triggered_rules.map((r) => <li key={r} className="rounded-sm border border-line bg-elevated px-2 py-0.5 text-xs text-fg">{RULE_LABELS[r] ?? r}</li>)}
         </ul>
+        {incident.probable_causes && incident.probable_causes.length > 0 && (
+          <div className="mb-2" aria-label="Probable causes">
+            <span className="mr-1.5 text-xs font-medium text-muted">Probable cause:</span>
+            <ul className="mt-1 inline-flex flex-wrap gap-1.5">
+              {incident.probable_causes.map((c) => (
+                <li key={c} className="rounded-sm border border-line bg-elevated px-2 py-0.5 text-xs text-fg">{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {a.explanation
           ? <p className="text-sm leading-relaxed text-fg-2">{a.explanation}</p>
           : <p className="text-sm leading-relaxed text-fg-2">A plain-language explanation was not stored for this incident (it was created before explanations were added).
@@ -124,10 +136,17 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         <h3 className="mb-2 text-sm font-semibold">Decision</h3>
         {actionError && <p role="alert" className="mb-2 rounded-sm border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger-text">{actionError}</p>}
         {!decided ? (
-          <div className="flex gap-2">
-            <Button variant="danger" className="flex-1" disabled={busy} onClick={() => onDecide("confirmed")}><Check className="size-4" aria-hidden="true" /> Confirm accident</Button>
-            <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => onDecide("false_alarm")}><X className="size-4" aria-hidden="true" /> Mark as false alarm</Button>
-          </div>
+          incident.is_near_miss ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-muted">Near-misses are logged separately and are never counted in confirmed accident totals.</p>
+              <Button variant="secondary" className="w-full" disabled={busy} onClick={() => onDecide("false_alarm")}><X className="size-4" aria-hidden="true" /> Mark as false alarm</Button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="danger" className="flex-1" disabled={busy} onClick={() => onDecide("confirmed")}><Check className="size-4" aria-hidden="true" /> Confirm accident</Button>
+              <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => onDecide("false_alarm")}><X className="size-4" aria-hidden="true" /> Mark as false alarm</Button>
+            </div>
+          )
         ) : (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-fg-2">{incident.status === "confirmed" ? "Confirmed as a real accident." : "Marked as a false alarm."}</p>

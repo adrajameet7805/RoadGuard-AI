@@ -29,7 +29,7 @@ def summary(include_sample: bool = True, db: Session = Depends(get_db)):
     avg_response = crud.average_response_time_seconds(db, include_sample=include_sample)
     sample_incidents = crud.count_sample_incidents(db)
 
-    src_q = db.query(Incident.video_source)
+    src_q = db.query(Incident.video_source).filter(Incident.is_near_miss.is_(False))
     if not include_sample:
         src_q = src_q.filter(Incident.is_sample.is_(False))
     active_sources = src_q.filter(Incident.video_source.isnot(None)).distinct().count()

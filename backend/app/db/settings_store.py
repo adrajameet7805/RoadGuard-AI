@@ -17,6 +17,7 @@ from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session
 
+from app import flags
 from app.db.models import Setting
 from app.detection.signals import DetectorConfig
 
@@ -87,6 +88,21 @@ SPECS: Dict[str, Dict[str, Any]] = {
     "telegram_chat_id": dict(
         default="", type="str", max_len=64,
         label="Telegram chat ID", help="Numeric chat ID that should receive alerts.",
+    ),
+    "near_miss_min_score": dict(
+        default=15, type="int", min=5, max=70,
+        label="Near-miss minimum score",
+        help="Minimum rule score for logging a sub-accident near-miss when near_miss flag is ON.",
+    ),
+    "near_miss_max_score": dict(
+        default=44, type="int", min=10, max=90,
+        label="Near-miss maximum score",
+        help="Maximum rule score for a near-miss (incidents above this require full accident rules).",
+    ),
+    "near_miss_persistence_frames": dict(
+        default=4, type="int", min=1, max=15,
+        label="Near-miss persistence frames",
+        help="Consecutive analysed frames a sub-accident signal must hold before logging a near-miss.",
     ),
 }
 
@@ -228,4 +244,10 @@ def build_detector_config(db: Session) -> DetectorConfig:
         min_signals=values["min_signals"],
         sensitivity=legacy.sensitivity or 1.0,
         frame_width=values["resize_width"],
+        inspect=flags.is_enabled("inspect_mode"),
+        probable_cause=flags.is_enabled("probable_cause"),
+        near_miss=flags.is_enabled("near_miss"),
+        near_miss_min_score=float(values["near_miss_min_score"]),
+        near_miss_max_score=float(values["near_miss_max_score"]),
+        near_miss_persistence_frames=int(values["near_miss_persistence_frames"]),
     )

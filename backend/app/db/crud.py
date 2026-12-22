@@ -20,8 +20,8 @@ from app.db.models import Incident, AppSettings
 
 def create_incident(db: Session, **kwargs) -> Incident:
     # list fields are stored as JSON text in SQLite
-    for list_field in ("triggered_rules", "track_ids", "class_names"):
-        if list_field in kwargs and not isinstance(kwargs[list_field], str):
+    for list_field in ("triggered_rules", "track_ids", "class_names", "probable_causes"):
+        if list_field in kwargs and kwargs[list_field] is not None and not isinstance(kwargs[list_field], str):
             kwargs[list_field] = json.dumps(kwargs[list_field])
 
     incident = Incident(**kwargs)
@@ -75,8 +75,13 @@ def _filtered_incidents_query(
     upload_id: Optional[str] = None,
     camera_id: Optional[str] = None,
     include_sample: bool = True,
+    near_miss: str = "exclude",
 ):
     query = db.query(Incident)
+    if near_miss == "exclude":
+        query = query.filter(Incident.is_near_miss.is_(False))
+    elif near_miss == "only":
+        query = query.filter(Incident.is_near_miss.is_(True))
     if not include_sample:
         query = query.filter(Incident.is_sample.is_(False))
     if upload_id:
@@ -116,10 +121,11 @@ def list_incidents(
     upload_id: Optional[str] = None,
     sort_by: str = "created_at",
     sort_dir: str = "desc",
+    near_miss: str = "exclude",
 ):
     query = _filtered_incidents_query(
         db, severity=severity, status=status, date_from=date_from, date_to=date_to,
-        search=search, upload_id=upload_id,
+        search=search, upload_id=upload_id, near_miss=near_miss,
     )
 
     total = query.count()
@@ -186,10 +192,18 @@ def list_incidents_for_export(db: Session, date_from=None, date_to=None) -> List
 # ---------------------------------------------------------------------------
 
 def _analytics_query(db: Session, include_sample: bool = True):
-    q = db.query(Incident)
+    # Near-misses are NEVER counted in accident or confirmed totals.
+    q = db.query(Incident).filter(Incident.is_near_miss.is_(False))
     if not include_sample:
         q = q.filter(Incident.is_sample.is_(False))
     return q
+
+
+def count_near_misses(db: Session, include_sample: bool = True) -> int:
+    q = db.query(Incident).filter(Incident.is_near_miss.is_(True))
+    if not include_sample:
+        q = q.filter(Incident.is_sample.is_(False))
+    return q.count()
 
 
 def count_total_incidents(db: Session, include_sample: bool = True) -> int:
@@ -197,7 +211,7 @@ def count_total_incidents(db: Session, include_sample: bool = True) -> int:
 
 
 def count_sample_incidents(db: Session) -> int:
-    return db.query(Incident).filter(Incident.is_sample.is_(True)).count()
+    return db.query(Incident).filter(Incident.is_sample.is_(True), Incident.is_near_miss.is_(False)).count()
 
 
 def count_by_severity(db: Session, include_sample: bool = True) -> dict:

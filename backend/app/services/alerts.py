@@ -65,6 +65,9 @@ class AlertSink:
     # ---- called by StreamAnalyzer ----------------------------------------
     def on_alert(self, alert, incident_id: str, snapshot_path: str) -> None:
         c = self.ctx
+        is_nm = bool(getattr(alert, "is_near_miss", False))
+        causes = getattr(alert, "probable_causes", None)
+        initial_status = "unverified" if is_nm else "pending_review"
         with SessionLocal() as db:
             incident = crud.create_incident(
                 db,
@@ -80,7 +83,7 @@ class AlertSink:
                 video_timestamp_seconds=alert.onset_timestamp,
                 location_lat=c.lat, location_lng=c.lng, location_label=c.label,
                 snapshot_path=snapshot_path, clip_path=None,
-                status="pending_review",
+                status=initial_status,
                 plain_explanation=alert.plain_explanation,
                 short_label=alert.short_label,
                 signals_json=json.dumps(alert.rule_details),
@@ -89,22 +92,36 @@ class AlertSink:
                 onset_timestamp_seconds=alert.onset_timestamp,
                 camera_id=c.camera_id, upload_id=c.upload_id,
                 source_type=c.source_type, is_sample=c.is_sample,
+                probable_causes=causes,
+                is_near_miss=is_nm,
             )
-            history.record_action(db, incident_id, "created", to_status="pending_review",
-                                  actor="system", note=f"Detected: {alert.short_label}")
+            history.record_action(
+                db,
+                incident_id,
+                "near_miss_logged" if is_nm else "created",
+                to_status=initial_status,
+                actor="system",
+                note=f"{'Near-miss' if is_nm else 'Detected'}: {alert.short_label}",
+            )
             created_at = incident.created_at
-        self.on_event({
-            "type": "incident", "incident_id": incident_id,
+        event_payload = {
+            "type": "near_miss" if is_nm else "incident",
+            "incident_id": incident_id,
             "severity": alert.severity, "confidence": alert.confidence,
             "short_label": alert.short_label, "rules": alert.rules,
             "explanation": alert.plain_explanation,
             "timestamp_seconds": alert.timestamp, "onset_seconds": alert.onset_timestamp,
             "snapshot_url": media_url("snapshots", snapshot_path),
-            "status": "pending_review", "source_type": c.source_type, "is_sample": c.is_sample,
+            "status": initial_status, "source_type": c.source_type, "is_sample": c.is_sample,
+            "is_near_miss": is_nm,
             "created_at": created_at.isoformat() + "Z",
             "location": {"lat": c.lat, "lng": c.lng, "label": c.label},
-        })
-        if self.telegram_on:
+        }
+        if causes is not None:
+            event_payload["probable_causes"] = causes
+        self.on_event(event_payload)
+        # Near-misses NEVER fire external alerts (no Telegram/Discord).
+        if self.telegram_on and not is_nm:
             text = telegram.build_alert_text(
                 severity=alert.severity, confidence=alert.confidence,
                 short_label=alert.short_label, explanation=alert.plain_explanation,

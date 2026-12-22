@@ -59,6 +59,8 @@ class IncidentOut(BaseModel):
     upload_id: Optional[str] = None
     source_type: Optional[str] = None
     is_sample: bool = False                   # True => the UI must show "Sample data"
+    probable_causes: Optional[List[str]] = None
+    is_near_miss: bool = False
     snapshot_url: Optional[str] = None        # safe URL, instead of a server file path
     clip_url: Optional[str] = None
 
@@ -72,9 +74,12 @@ class IncidentOut(BaseModel):
         for list_field in ("triggered_rules", "track_ids", "class_names"):
             raw = data.get(list_field)
             data[list_field] = json.loads(raw) if raw else []
+        raw_causes = data.get("probable_causes")
+        data["probable_causes"] = json.loads(raw_causes) if raw_causes else None
         raw_signals = data.pop("signals_json", None)
         data["signals"] = json.loads(raw_signals) if raw_signals else None
         data["is_sample"] = bool(data.get("is_sample"))
+        data["is_near_miss"] = bool(data.get("is_near_miss"))
         if data.get("snapshot_path"):
             data["snapshot_url"] = f"/media/snapshots/{Path(data['snapshot_path']).name}"
         if data.get("clip_path"):

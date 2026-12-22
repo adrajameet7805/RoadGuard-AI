@@ -15,7 +15,7 @@
 | Part | Phase | Scope | Dependencies | Status | Git Tag | Date |
 |---|---|---|---|---|---|---|
 | P1 | Ph10 | Inspect + feature flags | — | DONE | `p1-baseline-bench` | 2026-12-22 |
-| P2 | Ph12 | Probable cause + near-miss | — | NOT STARTED | — | — |
+| P2 | Ph12 | Probable cause + near-miss | — | DONE | `p2-cause-near-miss` | 2026-12-22 |
 | P3 | Ph14 | DBSCAN clustering | — | NOT STARTED | — | — |
 | P4 | Ph15 | Discord + Telegram alerts | — | NOT STARTED | — | — |
 | P5 | Ph11 | Dual-detector | — | NOT STARTED | — | — |

@@ -10,14 +10,16 @@ export interface IncidentQuery {
   q: string; severity: "" | Severity; status: "" | IncidentStatus;
   from: string; to: string;                       // YYYY-MM-DD, in the user's LOCAL time
   upload: string;                                 // only incidents found in this analysed video
+  near_miss: "" | "include" | "only";
   sort: SortKey; dir: SortDir; page: number; size: number;
 }
 
-export const DEFAULT_QUERY: IncidentQuery = { q: "", severity: "", status: "", from: "", to: "", upload: "", sort: "created_at", dir: "desc", page: 1, size: 10 };
+export const DEFAULT_QUERY: IncidentQuery = { q: "", severity: "", status: "", from: "", to: "", upload: "", near_miss: "", sort: "created_at", dir: "desc", page: 1, size: 10 };
 
 const SORTS: SortKey[] = ["created_at", "severity", "confidence", "status", "location"];
 const SEVERITIES: Severity[] = ["Low", "Medium", "High"];
 const STATUSES: IncidentStatus[] = ["pending_review", "confirmed", "false_alarm", "unverified"];
+const NEAR_MISS_MODES = ["include", "only"] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Anything unexpected in the URL falls back to the default, never to an error. */
@@ -29,6 +31,7 @@ export function parseQuery(sp: URLSearchParams): IncidentQuery {
   return {
     q: (sp.get("q") ?? "").slice(0, 100), severity: pick(sp.get("severity"), SEVERITIES, "" as never), status: pick(sp.get("status"), STATUSES, "" as never),
     from: date(sp.get("from")), to: date(sp.get("to")), upload: (sp.get("upload") ?? "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 40),
+    near_miss: pick(sp.get("near_miss"), NEAR_MISS_MODES, "" as never),
     sort: pick(sp.get("sort"), SORTS, "created_at"), dir: pick(sp.get("dir"), ["asc", "desc"] as const, "desc"),
     page: int(sp.get("page"), 1), size: (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_QUERY.size,
   };
@@ -56,13 +59,14 @@ export function toApiParams(q: IncidentQuery): URLSearchParams {
   if (q.severity) p.set("severity", q.severity);
   if (q.status) p.set("status", q.status);
   if (q.upload) p.set("upload_id", q.upload);
+  if (q.near_miss) p.set("near_miss", q.near_miss);
   if (q.from) p.set("date_from", localDayStartUtc(q.from));
   if (q.to) p.set("date_to", localDayEndUtc(q.to));
   return p;
 }
 
 export function isFiltered(q: IncidentQuery): boolean {
-  return !!(q.q || q.severity || q.status || q.from || q.to || q.upload);
+  return !!(q.q || q.severity || q.status || q.from || q.to || q.upload || q.near_miss);
 }
 
 /** First click on a column: newest/highest first for numbers and times, A-Z for text. Same column again: flip. */

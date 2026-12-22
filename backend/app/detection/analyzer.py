@@ -119,7 +119,8 @@ class StreamAnalyzer:
         incident_id = uuid.uuid4().hex[:12]
         snapshot = self._annotated_snapshot(frame, scale, tracks, alert)
         snapshot_path = self.evidence.save_snapshot(incident_id, snapshot)
-        self.alert_count += 1
+        if not alert.is_near_miss:
+            self.alert_count += 1
         self.sink.on_alert(alert, incident_id, snapshot_path)
         self.evidence.trigger(incident_id, alert.timestamp, self.sink.on_clip_ready)
 
@@ -140,7 +141,8 @@ class StreamAnalyzer:
             cv2.rectangle(img, (x1, y1), (x2, y2), COLOR_ALERT if hot else COLOR_OK, 3 if hot else 1)
             cv2.putText(img, f"#{tid} {tr.class_name}", (x1, max(14, y1 - 6)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, COLOR_ALERT if hot else COLOR_OK, 1, cv2.LINE_AA)
-        banner = f"{alert.severity.upper()} {alert.confidence:.0f}%  |  {alert.short_label}  |  t={alert.timestamp:.1f}s"
+        tag = "NEAR-MISS" if alert.is_near_miss else alert.severity.upper()
+        banner = f"{tag} {alert.confidence:.0f}%  |  {alert.short_label}  |  t={alert.timestamp:.1f}s"
         cv2.rectangle(img, (0, 0), (img.shape[1], 26), (20, 20, 20), -1)
         cv2.putText(img, banner, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
         return img

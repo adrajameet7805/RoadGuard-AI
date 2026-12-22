@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import List
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+DOWN_DIR = MIGRATIONS_DIR / "down"
 
 _FORBIDDEN = re.compile(r"\b(DROP|DELETE|TRUNCATE)\b", re.IGNORECASE)
 _ADD_COLUMN = re.compile(
@@ -147,12 +148,61 @@ def run_migrations(
         conn.close()
 
 
+def rollback_migration(
+    db_path,
+    version: str,
+    down_dir: Path = DOWN_DIR,
+    backup: bool = True,
+) -> bool:
+    """Roll back one applied migration using migrations/down/<version>_*.down.sql."""
+    db_path = Path(db_path)
+    down_files = sorted(Path(down_dir).glob(f"{version}_*.down.sql"))
+    if not down_files:
+        raise MigrationError(f"No down migration found for version '{version}' in {down_dir}")
+
+    conn = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations "
+            "(version TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
+        )
+        applied = {r[0] for r in conn.execute("SELECT version FROM schema_migrations")}
+        if version not in applied:
+            return False
+
+        backup_path = _backup(conn, db_path) if backup and _has_user_tables(conn) else None
+        sql = down_files[0].read_text()
+        try:
+            conn.execute("BEGIN")
+            for stmt in _split_statements(sql):
+                conn.execute(stmt)
+            conn.execute("DELETE FROM schema_migrations WHERE version = ?", (version,))
+            conn.execute("COMMIT")
+            return True
+        except Exception as exc:  # noqa: BLE001
+            conn.execute("ROLLBACK")
+            hint = f" A backup was saved at {backup_path}." if backup_path else ""
+            raise MigrationError(f"Down migration {version} failed and was rolled back: {exc}.{hint}") from exc
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
+    import argparse
     from app.config import DB_PATH
 
-    applied_now = run_migrations(DB_PATH)
-    print(f"Database: {DB_PATH}")
-    print("Applied now:", applied_now or "nothing (already up to date)")
+    parser = argparse.ArgumentParser(description="Apply or roll back RoadGuard AI SQLite migrations.")
+    parser.add_argument("--down", default=None, help="Roll back a specific applied migration version (e.g. 0004).")
+    args = parser.parse_args()
+
+    if args.down:
+        rolled = rollback_migration(DB_PATH, args.down)
+        print(f"Database: {DB_PATH}")
+        print(f"Rolled back {args.down}:", rolled)
+    else:
+        applied_now = run_migrations(DB_PATH)
+        print(f"Database: {DB_PATH}")
+        print("Applied now:", applied_now or "nothing (already up to date)")
     with sqlite3.connect(DB_PATH) as c:
         for version, name, when in c.execute(
             "SELECT version, name, applied_at FROM schema_migrations ORDER BY version"

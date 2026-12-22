@@ -60,7 +60,7 @@ export function IncidentsTable({ items, query, busyId, onSort, onOpen, onDecide 
                 <td className="max-w-64 px-4 py-3">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(i.id); }}
                     aria-label={`Open incident ${i.id.slice(0, 8)}: ${a.shortLabel}`} className="block max-w-full truncate rounded-sm text-left font-medium text-fg hover:underline">{a.shortLabel}</button>
-                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted"><span className="numeric">{i.id.slice(0, 8)}</span>{a.isSample && <SampleBadge className="!px-1.5 !py-0" />}</span>
+                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted"><span className="numeric">{i.id.slice(0, 8)}</span>{i.is_near_miss && <Badge className="!px-1.5 !py-0 border-warning/30 bg-warning/15 text-warning-text">Near-miss</Badge>}{a.isSample && <SampleBadge className="!px-1.5 !py-0" />}</span>
                 </td>
                 <td className="max-w-48 truncate px-4 py-3 text-fg-2" title={i.location_lat != null ? `${i.location_lat}, ${i.location_lng}` : undefined}>
                   {i.location_label || (i.location_lat != null ? `${i.location_lat.toFixed(4)}, ${i.location_lng?.toFixed(4)}` : <span className="text-muted">No location</span>)}
@@ -74,8 +74,10 @@ export function IncidentsTable({ items, query, busyId, onSort, onOpen, onDecide 
                 <td className="px-4 py-3">
                   {needsReview ? (
                     <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" disabled={busyId === i.id} onClick={() => onDecide(i.id, "confirmed")} aria-label={`Confirm incident ${i.id.slice(0, 8)}`}
-                        className="rounded-sm p-2 text-danger-text hover:bg-danger/10 disabled:opacity-40"><Check className="size-4" aria-hidden="true" /></button>
+                      {!i.is_near_miss && (
+                        <button type="button" disabled={busyId === i.id} onClick={() => onDecide(i.id, "confirmed")} aria-label={`Confirm incident ${i.id.slice(0, 8)}`}
+                          className="rounded-sm p-2 text-danger-text hover:bg-danger/10 disabled:opacity-40"><Check className="size-4" aria-hidden="true" /></button>
+                      )}
                       <button type="button" disabled={busyId === i.id} onClick={() => onDecide(i.id, "false_alarm")} aria-label={`Mark incident ${i.id.slice(0, 8)} as a false alarm`}
                         className="rounded-sm p-2 text-muted hover:bg-hover hover:text-fg disabled:opacity-40"><X className="size-4" aria-hidden="true" /></button>
                     </div>

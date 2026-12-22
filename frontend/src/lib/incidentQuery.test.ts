@@ -6,8 +6,8 @@ const q = (o: Partial<IncidentQuery> = {}): IncidentQuery => ({ ...DEFAULT_QUERY
 
 describe("parseQuery", () => {
   it("an empty URL is the default view", () => expect(parseQuery(sp(""))).toEqual(DEFAULT_QUERY));
-  it("reads every filter", () => expect(parseQuery(sp("q=ashram&severity=High&status=unverified&from=2026-12-01&to=2026-12-10&upload=abc-1&sort=confidence&dir=asc&page=3&size=25")))
-    .toEqual({ q: "ashram", severity: "High", status: "unverified", from: "2026-12-01", to: "2026-12-10", upload: "abc-1", sort: "confidence", dir: "asc", page: 3, size: 25 }));
+  it("reads every filter", () => expect(parseQuery(sp("q=ashram&severity=High&status=unverified&from=2026-12-01&to=2026-12-10&upload=abc-1&near_miss=only&sort=confidence&dir=asc&page=3&size=25")))
+    .toEqual({ q: "ashram", severity: "High", status: "unverified", from: "2026-12-01", to: "2026-12-10", upload: "abc-1", near_miss: "only", sort: "confidence", dir: "asc", page: 3, size: 25 }));
   it.each(["severity=Critical", "status=banana", "sort=password", "dir=sideways", "page=0", "page=-2", "page=abc", "page=1.5", "size=7", "size=100000", "from=yesterday", "from=2026-13-45", "to=2026-12-1"])(
     "a bad value (%s) falls back to the default instead of failing", (bad) => expect(parseQuery(sp(bad))).toEqual(DEFAULT_QUERY));
   it("strips anything odd from the upload id and limits the search length", () => {
