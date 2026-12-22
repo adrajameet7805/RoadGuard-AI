@@ -79,6 +79,8 @@ class DetectorConfig:
     near_miss_min_score: float = 15.0
     near_miss_max_score: float = 44.0
     near_miss_persistence_frames: int = 4
+    dual_detector: bool = False        # Ph11: blend optional fine-tuned accident model
+    dual_detector_weight: float = 0.4
 
 
 @dataclass
@@ -101,6 +103,9 @@ class AccidentAlert:
     centroid: Tuple[float, float] = (0.0, 0.0)
     probable_causes: Optional[List[str]] = None
     is_near_miss: bool = False
+    rule_confidence: Optional[float] = None
+    model_confidence: Optional[float] = None
+    detector_mode: Optional[str] = None
 
 
 @dataclass

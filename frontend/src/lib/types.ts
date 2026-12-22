@@ -34,6 +34,9 @@ export interface Incident {
   clip_url?: string | null;
   probable_causes?: string[] | null;
   is_near_miss?: boolean;
+  rule_confidence?: number | null;
+  model_confidence?: number | null;
+  detector_mode?: string | null;
 }
 
 export interface Camera {

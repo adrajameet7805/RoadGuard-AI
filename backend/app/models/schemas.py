@@ -61,6 +61,9 @@ class IncidentOut(BaseModel):
     is_sample: bool = False                   # True => the UI must show "Sample data"
     probable_causes: Optional[List[str]] = None
     is_near_miss: bool = False
+    rule_confidence: Optional[float] = None
+    model_confidence: Optional[float] = None
+    detector_mode: Optional[str] = None
     snapshot_url: Optional[str] = None        # safe URL, instead of a server file path
     clip_url: Optional[str] = None
 

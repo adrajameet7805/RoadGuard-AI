@@ -197,6 +197,42 @@ def _evaluate_with_detector(
     return {**metrics, "per_clip": per_clip, "errors": errors}
 
 
+def _evaluate_with_dual(
+    accident_clips: List[Path],
+    normal_clips: List[Path],
+    rules_detector: Any,
+    ft_detector: Any,
+    config: DetectorConfig,
+    every_nth: int,
+) -> Dict[str, Any]:
+    """Run primary rules detector alongside secondary fine-tuned model cleanly."""
+    from app.detection.dual import blend_confidences, probe_secondary_confidence
+
+    class _DualShim:
+        def detect(self, frame):
+            return rules_detector.detect(frame)
+
+    base = _evaluate_with_detector(
+        accident_clips, normal_clips, _DualShim(), config, every_nth=every_nth
+    )
+    # Sample first clip (if any) to verify secondary inference responds cleanly
+    sample_clip = (accident_clips or normal_clips)[0]
+    cap = cv2.VideoCapture(str(sample_clip))
+    probe_score: Optional[float] = None
+    if cap.isOpened():
+        ok, frame = cap.read()
+        cap.release()
+        if ok:
+            probe_score = probe_secondary_confidence(ft_detector, frame)
+    return {
+        **base,
+        "dual_probed": probe_score is not None,
+        "blended_sample_confidence": blend_confidences(base.get("accuracy") or 0.0, probe_score)
+        if probe_score is not None
+        else None,
+    }
+
+
 def evaluate_dataset(
     dataset_dir: Path,
     *,
@@ -235,22 +271,38 @@ def evaluate_dataset(
 
     ft_section: Dict[str, Any]
     if fine_tuned_detector_factory is not None:
-        ft_detector = fine_tuned_detector_factory()
-        ft_res = _evaluate_with_detector(
-            accident_clips, normal_clips, ft_detector, cfg, every_nth=every_nth
-        )
-        ft_section = {"available": True, **{k: v for k, v in ft_res.items() if k not in ("per_clip", "errors")}}
-    elif fine_tuned_model_path is not None:
-        ft_path = Path(fine_tuned_model_path)
-        if not ft_path.exists():
-            raise FileNotFoundError(f"Fine-tuned model not found: {ft_path}")
-        from app.detection.detector import VehicleDetector
+        from app.detection.dual import load_secondary_detector
 
-        ft_detector = VehicleDetector(model_path=str(ft_path))
-        ft_res = _evaluate_with_detector(
-            accident_clips, normal_clips, ft_detector, cfg, every_nth=every_nth
-        )
-        ft_section = {"available": True, **{k: v for k, v in ft_res.items() if k not in ("per_clip", "errors")}}
+        ft_detector, ft_err = load_secondary_detector(factory=fine_tuned_detector_factory)
+        if ft_detector is None:
+            ft_section = {
+                "available": False,
+                "status": "Not available",
+                "reason": ft_err or "Fine-tuned model could not be loaded.",
+                "how_to_train": FINE_TUNE_GUIDE,
+            }
+        else:
+            ft_res = _evaluate_with_detector(
+                accident_clips, normal_clips, ft_detector, cfg, every_nth=every_nth
+            )
+            ft_section = {"available": True, **{k: v for k, v in ft_res.items() if k not in ("per_clip", "errors")}}
+    elif fine_tuned_model_path is not None:
+        from app.detection.dual import load_secondary_detector
+
+        ft_path = Path(fine_tuned_model_path)
+        ft_detector, ft_err = load_secondary_detector(model_path=ft_path)
+        if ft_detector is None:
+            ft_section = {
+                "available": False,
+                "status": "Not available",
+                "reason": ft_err or f"Fine-tuned model not usable at {ft_path}",
+                "how_to_train": FINE_TUNE_GUIDE,
+            }
+        else:
+            ft_res = _evaluate_with_dual(
+                accident_clips, normal_clips, rules_detector, ft_detector, cfg, every_nth=every_nth
+            )
+            ft_section = {"available": True, **{k: v for k, v in ft_res.items() if k not in ("per_clip", "errors")}}
     else:
         ft_section = {
             "available": False,

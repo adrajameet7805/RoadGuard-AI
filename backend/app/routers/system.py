@@ -82,6 +82,7 @@ def health(db: Session = Depends(get_db)):
             "configured": bool(discord_webhook()),
             "enabled": discord_enabled(db),
         },
+        "secondary_model": svc.secondary_detector_status(),
     }
 
 

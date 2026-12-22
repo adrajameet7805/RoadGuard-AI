@@ -42,6 +42,7 @@ export function Settings() {
   const [testingDiscord, setTestingDiscord] = useState(false);
   const [discordStatus, setDiscordStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [discordEnv, setDiscordEnv] = useState<{ configured: boolean; masked_webhook: string | null } | null>(null);
+  const [secondaryHealth, setSecondaryHealth] = useState<{ loaded: boolean; path?: string; error?: string | null } | null>(null);
 
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
@@ -67,6 +68,20 @@ export function Settings() {
       alive = false;
     };
   }, [flags.discord_alerts?.enabled]);
+
+  useEffect(() => {
+    if (!flags.dual_detector?.enabled) return;
+    let alive = true;
+    api
+      .get<{ secondary_model?: { loaded: boolean; path?: string; error?: string | null } }>("/api/system/health")
+      .then((res) => {
+        if (alive && res?.secondary_model) setSecondaryHealth(res.secondary_model);
+      })
+      .catch(() => { /* optional health check */ });
+    return () => {
+      alive = false;
+    };
+  }, [flags.dual_detector?.enabled]);
 
   if (loading && !draft) {
     return (
@@ -133,6 +148,12 @@ export function Settings() {
     };
     if (typeof draft.discord_enabled === "boolean") {
       payload.discord_enabled = draft.discord_enabled;
+    }
+    if (typeof draft.dual_detector_enabled === "boolean") {
+      payload.dual_detector_enabled = draft.dual_detector_enabled;
+    }
+    if (typeof draft.dual_detector_weight === "number") {
+      payload.dual_detector_weight = Number(draft.dual_detector_weight);
     }
     if (clearToken) {
       payload.telegram_bot_token = "";
@@ -502,6 +523,36 @@ export function Settings() {
                   </p>
                 )}
               </div>
+            </div>
+          </Card>
+        )}
+
+        {flags.dual_detector?.enabled && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Dual-detector model</CardTitle>
+            </CardHeader>
+            <div className="flex flex-col gap-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={Boolean(draft.dual_detector_enabled)}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, dual_detector_enabled: e.target.checked } : d))}
+                />
+                <span>Use secondary fine-tuned accident model alongside YOLOv8n rules</span>
+              </label>
+
+              {numField("dual_detector_weight", 0.1)}
+
+              <p className="text-xs text-muted">
+                Secondary weights status:{" "}
+                {secondaryHealth?.loaded
+                  ? `Loaded (${secondaryHealth.path ?? "local weights"})`
+                  : secondaryHealth
+                  ? `Not available — falling back to single YOLOv8n + rules (${secondaryHealth.error ?? "file missing"}).`
+                  : "Checking server status..."}
+              </p>
             </div>
           </Card>
         )}

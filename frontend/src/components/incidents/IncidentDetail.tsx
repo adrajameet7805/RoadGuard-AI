@@ -121,7 +121,13 @@ export function IncidentDetail({ incident, history, loading, error, historyError
           <div><dt className="text-xs text-muted">Detected</dt><dd>{when ? when.toLocaleString([], { dateStyle: "medium", timeStyle: "medium" }) : "Not available"}</dd></div>
           <div><dt className="text-xs text-muted">In the video</dt><dd className="numeric">{a.onsetSeconds == null ? "Not available" : formatClock(a.onsetSeconds)}</dd></div>
           <div><dt className="text-xs text-muted">Severity</dt><dd>{incident.severity}</dd></div>
-          <div><dt className="text-xs text-muted">Rule score</dt><dd className="numeric">{Math.round(incident.confidence)}% <span className="text-xs text-muted">(not a probability)</span></dd></div>
+          <div><dt className="text-xs text-muted">{incident.detector_mode === "dual" ? "Blended score" : "Rule score"}</dt><dd className="numeric">{Math.round(incident.confidence)}% <span className="text-xs text-muted">(not a probability)</span></dd></div>
+          {(incident.detector_mode != null || incident.model_confidence != null || incident.rule_confidence != null) && (
+            <>
+              <div><dt className="text-xs text-muted">Rule engine score</dt><dd className="numeric">{Math.round(incident.rule_confidence ?? incident.confidence)}%</dd></div>
+              <div><dt className="text-xs text-muted">Fine-tuned model score</dt><dd className="numeric">{incident.model_confidence != null ? `${Math.round(incident.model_confidence)}%` : "Not available (single-model fallback)"}</dd></div>
+            </>
+          )}
           <div className="col-span-2"><dt className="text-xs text-muted">Location</dt>
             <dd>{incident.location_label || "No place name"}
               {lat != null && lng != null

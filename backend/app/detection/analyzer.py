@@ -20,8 +20,9 @@ from typing import Dict, List, Optional
 import cv2
 import numpy as np
 
+from app.detection.dual import blend_confidences, probe_secondary_confidence
 from app.detection.evidence import EvidenceRecorder
-from app.detection.signals import AccidentAlert, DetectorConfig, MultiSignalDetector
+from app.detection.signals import AccidentAlert, DetectorConfig, MultiSignalDetector, severity_for_score
 from app.detection.tracker import CentroidIoUTracker
 
 COLOR_OK = (80, 200, 120)       # BGR green
@@ -55,8 +56,9 @@ class FrameResult:
 
 class StreamAnalyzer:
     def __init__(self, detector, values: dict, detector_config: DetectorConfig,
-                 evidence: EvidenceRecorder, sink):
+                 evidence: EvidenceRecorder, sink, secondary_detector=None):
         self.detector = detector
+        self.secondary_detector = secondary_detector
         self.resize_width = int(values["resize_width"])
         self.every_nth = max(1, int(values["process_every_nth_frame"]))
         self.tracker = CentroidIoUTracker()
@@ -84,7 +86,24 @@ class StreamAnalyzer:
         tracks = self.tracker.update(detections, frame_index, timestamp)
         alerts = self.engine.update(tracks, frame_index, timestamp)
 
+        model_conf: Optional[float] = None
+        if alerts and self.engine.cfg.dual_detector:
+            model_conf = probe_secondary_confidence(self.secondary_detector, small)
+
         for alert in alerts:
+            if self.engine.cfg.dual_detector:
+                alert.rule_confidence = round(float(alert.confidence), 1)
+                alert.model_confidence = model_conf
+                if model_conf is not None and not alert.is_near_miss:
+                    alert.detector_mode = "dual"
+                    alert.confidence = blend_confidences(
+                        alert.rule_confidence,
+                        model_conf,
+                        self.engine.cfg.dual_detector_weight,
+                    )
+                    alert.severity = severity_for_score(alert.confidence)
+                else:
+                    alert.detector_mode = "single_fallback"
             for tid in alert.track_ids:
                 self._flagged_until[tid] = timestamp + FLAG_HOLD_SECONDS
             self._handle_alert(alert, frame, small, scale, tracks)

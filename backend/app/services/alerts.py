@@ -120,6 +120,9 @@ class AlertSink:
                 source_type=c.source_type, is_sample=c.is_sample,
                 probable_causes=causes,
                 is_near_miss=is_nm,
+                rule_confidence=getattr(alert, "rule_confidence", None),
+                model_confidence=getattr(alert, "model_confidence", None),
+                detector_mode=getattr(alert, "detector_mode", None),
             )
             history.record_action(
                 db,
@@ -145,6 +148,10 @@ class AlertSink:
         }
         if causes is not None:
             event_payload["probable_causes"] = causes
+        if getattr(alert, "detector_mode", None) is not None:
+            event_payload["detector_mode"] = alert.detector_mode
+            event_payload["rule_confidence"] = getattr(alert, "rule_confidence", None)
+            event_payload["model_confidence"] = getattr(alert, "model_confidence", None)
         self.on_event(event_payload)
 
         # Near-misses NEVER fire external alerts (no Telegram, no Discord).

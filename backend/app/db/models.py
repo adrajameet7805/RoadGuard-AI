@@ -71,6 +71,10 @@ class Incident(Base):
     # --- added in migration 0004 (Ph12 probable cause + near-miss) ---
     probable_causes = Column(Text, nullable=True)          # JSON-encoded list[str] when flag ON
     is_near_miss = Column(Boolean, nullable=False, default=False, index=True)
+    # --- added in migration 0005 (Ph11 dual-detector) ---
+    rule_confidence = Column(Float, nullable=True)
+    model_confidence = Column(Float, nullable=True)
+    detector_mode = Column(String, nullable=True)
 
     @validates("severity")
     def validate_severity(self, key, value):

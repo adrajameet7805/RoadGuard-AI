@@ -124,6 +124,16 @@ SPECS: Dict[str, Dict[str, Any]] = {
         label="Send Discord alerts",
         help="When on (with ROADGUARD_FLAG_DISCORD_ALERTS and DISCORD_WEBHOOK_URL set), send alerts to Discord.",
     ),
+    "dual_detector_enabled": dict(
+        default=False, type="bool",
+        label="Use secondary fine-tuned model",
+        help="When ROADGUARD_FLAG_DUAL_DETECTOR is ON and a local fine-tuned weights file exists, blend it with rules.",
+    ),
+    "dual_detector_weight": dict(
+        default=0.4, type="float", min=0.1, max=0.9,
+        label="Fine-tuned model weight",
+        help="Blend weight (0.1–0.9) given to the secondary fine-tuned accident model vs rule score.",
+    ),
 }
 
 
@@ -280,4 +290,6 @@ def build_detector_config(db: Session) -> DetectorConfig:
         near_miss_min_score=float(values["near_miss_min_score"]),
         near_miss_max_score=float(values["near_miss_max_score"]),
         near_miss_persistence_frames=int(values["near_miss_persistence_frames"]),
+        dual_detector=flags.is_enabled("dual_detector") and bool(values["dual_detector_enabled"]),
+        dual_detector_weight=float(values["dual_detector_weight"]),
     )

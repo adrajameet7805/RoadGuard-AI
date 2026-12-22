@@ -27,6 +27,7 @@ from app.db import crud, settings_store
 from app.db.database import SessionLocal
 from app.db.models import Camera, Upload
 from app.detection.analyzer import StreamAnalyzer
+from app.detection.dual import default_finetuned_model_path, load_secondary_detector
 from app.detection.evidence import EvidenceRecorder
 from app.detection.pipeline import Counters, Hooks, JobCancelled, VideoError, run_video
 from app.jobs import job_manager
@@ -53,6 +54,9 @@ STREAMING = {"frame_extraction", "vehicle_detection", "accident_analysis"}
 _detector = None
 _detector_error: Optional[str] = None
 _detector_factory = None
+_secondary_detector = None
+_secondary_error: Optional[str] = None
+_secondary_factory = None
 _detector_lock = threading.Lock()      # guards loading
 _inference_lock = threading.Lock()     # YOLO inference is not thread-safe -> one call at a time
 
@@ -62,6 +66,13 @@ def set_detector_factory(factory) -> None:
     global _detector, _detector_factory, _detector_error
     with _detector_lock:
         _detector_factory, _detector, _detector_error = factory, None, None
+
+
+def set_secondary_detector_factory(factory) -> None:
+    """Tests can supply (or simulate corrupt failure on) the optional secondary model."""
+    global _secondary_detector, _secondary_factory, _secondary_error
+    with _detector_lock:
+        _secondary_factory, _secondary_detector, _secondary_error = factory, None, None
 
 
 def _default_factory():
@@ -77,6 +88,10 @@ class _LockedDetector:
         with _inference_lock:
             return self._inner.detect(frame)
 
+    def detect_accident_confidence(self, frame):
+        with _inference_lock:
+            return self._inner.detect_accident_confidence(frame)
+
 
 def get_detector():
     global _detector, _detector_error
@@ -91,8 +106,34 @@ def get_detector():
         return _detector
 
 
+def get_secondary_detector():
+    """Load secondary model ONLY when file exists (or test factory supplied); never raises."""
+    global _secondary_detector, _secondary_error
+    with _detector_lock:
+        if _secondary_detector is not None:
+            return _secondary_detector, None
+        det, err = load_secondary_detector(factory=_secondary_factory)
+        if det is not None:
+            _secondary_detector = _LockedDetector(det)
+            _secondary_error = None
+            return _secondary_detector, None
+        _secondary_error = err
+        return None, err
+
+
 def detector_status() -> dict:
     return {"loaded": _detector is not None, "error": _detector_error}
+
+
+def secondary_detector_status() -> dict:
+    path = default_finetuned_model_path()
+    return {
+        "flag_enabled": flags.is_enabled("dual_detector"),
+        "loaded": _secondary_detector is not None,
+        "available": _secondary_detector is not None,
+        "path": str(path),
+        "error": _secondary_error,
+    }
 
 
 def warm_up() -> None:
@@ -233,7 +274,8 @@ class AnalysisService:
                 discord_webhook_url=dc_url,
             )
             evidence = EvidenceRecorder()
-            analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink)
+            sec_det = get_secondary_detector()[0] if cfg.dual_detector else None
+            analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink, secondary_detector=sec_det)
             writer = TrackWriter(upload_id)              # box timeline, served to the player later
             inspect_writer = InspectWriter(upload_id) if cfg.inspect else None
             last_db = [0.0]

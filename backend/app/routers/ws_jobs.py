@@ -129,7 +129,8 @@ async def webcam(websocket: WebSocket):
             discord_webhook_url=dc_url,
         )
         evidence = EvidenceRecorder()
-        analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink)
+        sec_det = svc.get_secondary_detector()[0] if cfg.dual_detector else None
+        analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink, secondary_detector=sec_det)
         meter, t0, index, sized = RateMeter(), time.monotonic(), 0, False
         await websocket.send_json({"type": "ready", "analysis_width": values["resize_width"]})
 
