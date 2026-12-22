@@ -120,6 +120,15 @@ class HotspotOut(BaseModel):
     lng: float
     label: Optional[str] = None
     count: int
+    cluster_id: Optional[int] = None
+
+
+class NoisePointOut(BaseModel):
+    lat: float
+    lng: float
+    label: Optional[str] = None
+    count: int = 1
+    incident_id: Optional[str] = None
 
 
 class IncidentMapOut(BaseModel):
@@ -129,6 +138,12 @@ class IncidentMapOut(BaseModel):
     located_count: int
     unlocated_count: int
     hotspots: List[HotspotOut]
+    noise: List[NoisePointOut] = Field(default_factory=list)
+    noise_count: int = 0
+    clustering_method: str = "grid"
+    fallback_reason: Optional[str] = None
+    eps_meters: Optional[float] = None
+    min_samples: Optional[int] = None
 
 
 class AnalyticsSummaryOut(BaseModel):

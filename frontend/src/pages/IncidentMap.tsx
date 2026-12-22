@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SampleBadge } from "@/components/live/SourceBadge";
 import { mapDateRangeError, type MapFiltersState, useIncidentMap } from "@/hooks/useIncidentMap";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import type { IncidentStatus, Severity } from "@/lib/types";
 
 const IncidentMapCanvas = lazy(() => import("@/components/map/IncidentMapCanvas"));
@@ -25,6 +26,8 @@ export function IncidentMap() {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showCameras, setShowCameras] = useState(true);
   const [locationText, setLocationText] = useState("");
+  const { flags } = useFeatureFlags();
+  const canToggleNearMisses = Boolean(flags.dbscan_clustering?.enabled || flags.near_miss?.enabled);
   const [filters, setFilters] = useState<MapFiltersState>({
     location: "",
     severity: "",
@@ -33,6 +36,7 @@ export function IncidentMap() {
     from: "",
     to: "",
     includeSample: true,
+    includeNearMisses: false,
   });
 
   // Debounce location text so typing does not fire one request per keystroke.
@@ -67,7 +71,8 @@ export function IncidentMap() {
       filters.cameraId ||
       filters.from ||
       filters.to ||
-      !filters.includeSample
+      !filters.includeSample ||
+      filters.includeNearMisses
   );
 
   const clearFilters = () => {
@@ -80,6 +85,7 @@ export function IncidentMap() {
       from: "",
       to: "",
       includeSample: true,
+      includeNearMisses: false,
     });
   };
 
@@ -248,6 +254,18 @@ export function IncidentMap() {
               Hide sample data
             </label>
 
+            {canToggleNearMisses && (
+              <label className="flex h-10 cursor-pointer items-center gap-2 px-1 text-sm text-fg-2">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={Boolean(filters.includeNearMisses)}
+                  onChange={(e) => setFilters((p) => ({ ...p, includeNearMisses: e.target.checked }))}
+                />
+                Include near-misses
+              </label>
+            )}
+
             {hasFilters && (
               <Button variant="ghost" onClick={clearFilters}>
                 Clear filters
@@ -323,6 +341,17 @@ export function IncidentMap() {
               {data.located_count} on map · {data.unlocated_count} not on the map · {visibleCameras.length}{" "}
               camera{visibleCameras.length === 1 ? "" : "s"}
             </span>
+            {data.clustering_method === "dbscan" && (
+              <span className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary-text">
+                DBSCAN hotspots: {data.hotspots.length} ({data.eps_meters ?? 200}m, min {data.min_samples ?? 3})
+                {(data.noise_count ?? 0) > 0 ? ` · ${data.noise_count} isolated noise` : ""}
+              </span>
+            )}
+            {data.clustering_method === "grid_fallback" && data.fallback_reason && (
+              <span className="rounded-sm border border-line bg-elevated px-2 py-0.5 text-fg-2">
+                Grid fallback: {data.fallback_reason}
+              </span>
+            )}
             {refreshing && <span className="text-muted">Updating…</span>}
           </div>
           <div className="flex flex-wrap items-center gap-4" aria-label="Map legend">
@@ -414,6 +443,35 @@ export function IncidentMap() {
           </div>
         )}
       </Card>
+
+      {(data?.noise?.length ?? 0) > 0 && (
+        <Card role="region" aria-label="Isolated incidents (DBSCAN noise)">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 text-muted" aria-hidden="true" />
+              <CardTitle>Isolated incidents (DBSCAN noise: {data?.noise?.length})</CardTitle>
+            </div>
+            <span className="text-xs text-muted">Shown separately from dense hotspot clusters</span>
+          </CardHeader>
+          <ul className="divide-y divide-line">
+            {data?.noise?.map((pt, idx) => (
+              <li key={pt.incident_id ?? `${pt.lat}-${pt.lng}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
+                <div>
+                  <span className="font-medium text-fg">{pt.label || "Recorded coordinates"}</span>{" "}
+                  <span className="font-mono text-xs text-muted">
+                    ({pt.lat.toFixed(5)}, {pt.lng.toFixed(5)})
+                  </span>
+                </div>
+                {pt.incident_id && (
+                  <Link to={`/incidents?open=${pt.incident_id}`} className="text-sm font-medium text-primary-text hover:underline">
+                    Open incident
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {unlocated.length > 0 && (
         <Card role="region" aria-label="Not on the map">

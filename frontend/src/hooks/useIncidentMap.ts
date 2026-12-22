@@ -11,6 +11,7 @@ export interface MapFiltersState {
   from: string;
   to: string;
   includeSample: boolean;
+  includeNearMisses?: boolean;
 }
 
 export function mapDateRangeError(f: Pick<MapFiltersState, "from" | "to">): string | null {
@@ -26,6 +27,7 @@ function buildMapQuery(f: MapFiltersState): string {
   if (f.from) p.set("date_from", localDayStartUtc(f.from));
   if (f.to) p.set("date_to", localDayEndUtc(f.to));
   p.set("include_sample", String(f.includeSample));
+  if (f.includeNearMisses) p.set("include_near_misses", "true");
   return p.toString();
 }
 

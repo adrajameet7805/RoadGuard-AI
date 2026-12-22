@@ -104,6 +104,21 @@ SPECS: Dict[str, Dict[str, Any]] = {
         label="Near-miss persistence frames",
         help="Consecutive analysed frames a sub-accident signal must hold before logging a near-miss.",
     ),
+    "dbscan_eps_meters": dict(
+        default=200, type="int", min=25, max=5000,
+        label="DBSCAN radius (meters)",
+        help="Maximum Haversine distance in meters between incidents in the same hotspot cluster.",
+    ),
+    "dbscan_min_samples": dict(
+        default=3, type="int", min=2, max=50,
+        label="DBSCAN min samples",
+        help="Minimum located incidents within the radius to form a dense hotspot cluster.",
+    ),
+    "dbscan_min_incidents": dict(
+        default=5, type="int", min=2, max=50,
+        label="DBSCAN fallback threshold (N)",
+        help="If fewer than N located incidents exist, fall back to coarse grid hotspot grouping.",
+    ),
 }
 
 
@@ -230,6 +245,16 @@ def describe() -> List[Dict[str, Any]]:
         {"key": k, **{kk: vv for kk, vv in spec.items()}}
         for k, spec in SPECS.items()
     ]
+
+
+def dbscan_params(db: Session) -> Dict[str, Any]:
+    """Return validated DBSCAN clustering parameters from persisted settings."""
+    values = get_all(db)
+    return {
+        "eps_meters": float(values["dbscan_eps_meters"]),
+        "min_samples": int(values["dbscan_min_samples"]),
+        "min_incidents_fallback": int(values["dbscan_min_incidents"]),
+    }
 
 
 def build_detector_config(db: Session) -> DetectorConfig:

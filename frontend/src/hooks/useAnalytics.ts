@@ -5,6 +5,7 @@ import type {
   AnalyticsSummary,
   EvaluationResult,
   HotspotLocation,
+  NoisePoint,
   PeakHourPoint,
   TimeseriesPoint,
 } from "@/lib/types";
@@ -76,10 +77,20 @@ export function usePeakHours(includeSample = true) {
   );
 }
 
-export function useHotspots(topN = 10, includeSample = true) {
-  return useFetchOnce<{ locations: HotspotLocation[]; unlocated_count?: number }>(
-    `/api/analytics/hotspots?top_n=${topN}&include_sample=${includeSample}`,
-    { locations: [], unlocated_count: 0 }
+export function useHotspots(topN = 10, includeSample = true, includeNearMisses = false) {
+  const nm = includeNearMisses ? "&include_near_misses=true" : "";
+  return useFetchOnce<{
+    locations: HotspotLocation[];
+    unlocated_count?: number;
+    noise?: NoisePoint[];
+    noise_count?: number;
+    clustering_method?: string;
+    fallback_reason?: string | null;
+    eps_meters?: number | null;
+    min_samples?: number | null;
+  }>(
+    `/api/analytics/hotspots?top_n=${topN}&include_sample=${includeSample}${nm}`,
+    { locations: [], unlocated_count: 0, noise: [], noise_count: 0 }
   );
 }
 

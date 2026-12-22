@@ -19,6 +19,7 @@ import {
   usePeakHours,
   useTimeseries,
 } from "@/hooks/useAnalytics";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { cn } from "@/lib/cn";
 
 const selectCls =
@@ -73,11 +74,14 @@ function describeSeries(name: string, xs: { label: string; count: number }[]): s
 export function Analytics() {
   const [days, setDays] = useState(14);
   const [includeSample, setIncludeSample] = useState(true);
+  const [includeNearMissesHotspots, setIncludeNearMissesHotspots] = useState(false);
+  const { flags } = useFeatureFlags();
+  const canToggleNearMisses = Boolean(flags.dbscan_clustering?.enabled || flags.near_miss?.enabled);
 
   const summary = useAnalyticsSummary(includeSample);
   const timeseries = useTimeseries(days, includeSample);
   const peakHours = usePeakHours(includeSample);
-  const hotspots = useHotspots(8, includeSample);
+  const hotspots = useHotspots(8, includeSample, includeNearMissesHotspots);
   const distributions = useDistributions(includeSample);
   const evaluation = useEvaluation();
 
@@ -365,21 +369,51 @@ export function Analytics() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Top hotspot locations</CardTitle>
-          <Link to="/map" className="text-sm text-primary-text hover:underline">
-            Open incident map
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Top hotspot locations</CardTitle>
+            {hotspots.data.clustering_method === "dbscan" && (
+              <span className="rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary-text">
+                DBSCAN ({hotspots.data.eps_meters ?? 200}m, min {hotspots.data.min_samples ?? 3})
+              </span>
+            )}
+            {hotspots.data.clustering_method === "grid_fallback" && (
+              <span className="rounded-sm border border-line bg-elevated px-2 py-0.5 text-xs text-fg-2">
+                Grid fallback
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {canToggleNearMisses && (
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-2">
+                <input
+                  type="checkbox"
+                  className="size-3.5"
+                  checked={includeNearMissesHotspots}
+                  onChange={(e) => setIncludeNearMissesHotspots(e.target.checked)}
+                />
+                Include near-misses
+              </label>
+            )}
+            <Link to="/map" className="text-sm text-primary-text hover:underline">
+              Open incident map
+            </Link>
+          </div>
         </CardHeader>
+        {hotspots.data.fallback_reason && (
+          <p className="mb-3 text-xs text-muted">{hotspots.data.fallback_reason}</p>
+        )}
         {hotspots.data.locations.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">
-            No located incidents yet. Coordinates are recorded from saved cameras or upload forms.
+            {(hotspots.data.noise_count ?? 0) > 0
+              ? `No dense DBSCAN hotspot clusters formed (${hotspots.data.noise_count} isolated point${hotspots.data.noise_count === 1 ? "" : "s"} treated as noise).`
+              : "No located incidents yet. Coordinates are recorded from saved cameras or upload forms."}
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {hotspots.data.locations.map((loc, i) => (
                 <li
-                  key={`${loc.lat}-${loc.lng}`}
+                  key={`${loc.lat}-${loc.lng}-${loc.cluster_id ?? i}`}
                   className="flex items-center gap-3 rounded-sm border border-line bg-elevated/50 px-3 py-2"
                 >
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-elevated text-xs text-fg-2">
@@ -396,6 +430,11 @@ export function Analytics() {
                 </li>
               ))}
             </ul>
+            {(hotspots.data.noise_count ?? 0) > 0 && (
+              <p className="text-xs text-muted">
+                {hotspots.data.noise_count} isolated incident{hotspots.data.noise_count === 1 ? "" : "s"} classified as DBSCAN noise (not merged into clusters).
+              </p>
+            )}
             {(hotspots.data.unlocated_count ?? 0) > 0 && (
               <p className="text-xs text-muted">
                 {hotspots.data.unlocated_count} incident{hotspots.data.unlocated_count === 1 ? " has" : "s have"} no coordinates and {hotspots.data.unlocated_count === 1 ? "is" : "are"} excluded from hotspots.

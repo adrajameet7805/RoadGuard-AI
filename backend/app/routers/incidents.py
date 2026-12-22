@@ -62,11 +62,14 @@ def map_incidents(
     location: Optional[str] = None,
     camera_id: Optional[str] = None,
     include_sample: bool = True,
+    include_near_misses: bool = False,
+    eps_meters: Optional[float] = Query(None, ge=10, le=10000),
+    min_samples: Optional[int] = Query(None, ge=2, le=100),
     db: Session = Depends(get_db),
 ):
     """Return located incidents + server-computed hotspots AND unlocated incidents separately.
     Coordinates are never guessed; unlocated incidents are returned so the UI can list them."""
-    located, unlocated, hotspots = crud.list_map_incidents(
+    located, unlocated, cluster_info = crud.list_map_incidents(
         db,
         severity=severity,
         status=status,
@@ -75,6 +78,10 @@ def map_incidents(
         location=location,
         camera_id=camera_id,
         include_sample=include_sample,
+        include_near_misses=include_near_misses,
+        eps_meters=eps_meters,
+        min_samples=min_samples,
+        with_meta=True,
     )
     return IncidentMapOut(
         located=[IncidentOut.from_orm_decoded(i) for i in located],
@@ -82,7 +89,13 @@ def map_incidents(
         total_count=len(located) + len(unlocated),
         located_count=len(located),
         unlocated_count=len(unlocated),
-        hotspots=hotspots,
+        hotspots=cluster_info["hotspots"],
+        noise=cluster_info["noise"],
+        noise_count=cluster_info["noise_count"],
+        clustering_method=cluster_info["method"],
+        fallback_reason=cluster_info["fallback_reason"],
+        eps_meters=cluster_info["eps_meters"],
+        min_samples=cluster_info["min_samples"],
     )
 
 

@@ -80,6 +80,15 @@ export interface HotspotLocation {
   lng: number;
   label: string | null;
   count: number;
+  cluster_id?: number | null;
+}
+
+export interface NoisePoint {
+  lat: number;
+  lng: number;
+  label: string | null;
+  count: number;
+  incident_id?: string | null;
 }
 
 export interface IncidentMapResponse {
@@ -89,6 +98,12 @@ export interface IncidentMapResponse {
   located_count: number;
   unlocated_count: number;
   hotspots: HotspotLocation[];
+  noise?: NoisePoint[];
+  noise_count?: number;
+  clustering_method?: string;
+  fallback_reason?: string | null;
+  eps_meters?: number | null;
+  min_samples?: number | null;
 }
 
 export interface AnalyticsDistributions {

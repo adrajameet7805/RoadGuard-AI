@@ -11,7 +11,9 @@ from typing import List, Optional
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
+from app import flags
 from app.db.models import Incident, AppSettings
+from app.utils.hotspots import GeoPoint, build_grid_hotspots, compute_hotspots
 
 
 # ---------------------------------------------------------------------------
@@ -143,16 +145,8 @@ def list_incidents(
 
 def _build_hotspots(rows, grid_precision: int = 3, top_n: Optional[int] = None) -> List[dict]:
     """Group located incident rows into a coarse lat/lng grid to surface accident-prone zones."""
-    buckets: dict = {}
-    for lat, lng, label in rows:
-        key = (round(lat, grid_precision), round(lng, grid_precision))
-        if key not in buckets:
-            buckets[key] = {"lat": key[0], "lng": key[1], "label": label, "count": 0}
-        elif not buckets[key]["label"] and label:
-            buckets[key]["label"] = label
-        buckets[key]["count"] += 1
-    ordered = sorted(buckets.values(), key=lambda b: b["count"], reverse=True)
-    return ordered[:top_n] if top_n is not None else ordered
+    points = [GeoPoint(lat=lat, lng=lng, label=label) for lat, lng, label in rows if lat is not None and lng is not None]
+    return build_grid_hotspots(points, grid_precision=grid_precision, top_n=top_n)
 
 
 def list_map_incidents(
@@ -164,18 +158,35 @@ def list_map_incidents(
     location: Optional[str] = None,
     camera_id: Optional[str] = None,
     include_sample: bool = True,
+    include_near_misses: bool = False,
+    eps_meters: Optional[float] = None,
+    min_samples: Optional[int] = None,
+    with_meta: bool = False,
 ):
+    from app.db import settings_store  # local import avoids circular dependency
+
     query = _filtered_incidents_query(
         db, severity=severity, status=status, date_from=date_from, date_to=date_to,
         search=location, camera_id=camera_id, include_sample=include_sample,
+        near_miss="include" if include_near_misses else "exclude",
     )
     rows = query.order_by(Incident.created_at.desc(), Incident.id).all()
     located = [i for i in rows if i.location_lat is not None and i.location_lng is not None]
     unlocated = [i for i in rows if i.location_lat is None or i.location_lng is None]
-    hotspots = _build_hotspots(
-        [(i.location_lat, i.location_lng, i.location_label) for i in located],
+    params = settings_store.dbscan_params(db)
+    cluster_info = compute_hotspots(
+        [
+            GeoPoint(lat=i.location_lat, lng=i.location_lng, label=i.location_label, incident_id=i.id)
+            for i in located
+        ],
+        use_dbscan=flags.is_enabled("dbscan_clustering"),
+        eps_meters=float(eps_meters) if eps_meters is not None else params["eps_meters"],
+        min_samples=int(min_samples) if min_samples is not None else params["min_samples"],
+        min_incidents_fallback=params["min_incidents_fallback"],
     )
-    return located, unlocated, hotspots
+    if with_meta:
+        return located, unlocated, cluster_info
+    return located, unlocated, cluster_info["hotspots"]
 
 
 def list_incidents_for_export(db: Session, date_from=None, date_to=None) -> List[Incident]:
@@ -289,23 +300,52 @@ def incidents_by_hour_of_day(db: Session, tz_offset_minutes: int = 0, include_sa
     return [{"hour": h, "count": per_hour.get(f"{h:02d}", 0)} for h in range(24)]
 
 
-def hotspot_locations(db: Session, grid_precision: int = 3, top_n: int = 10, include_sample: bool = True) -> List[dict]:
-    """Group incidents into a coarse lat/lng grid to find accident-prone zones."""
+def hotspot_clusters(
+    db: Session,
+    grid_precision: int = 3,
+    top_n: int = 10,
+    include_sample: bool = True,
+    include_near_misses: bool = False,
+    eps_meters: Optional[float] = None,
+    min_samples: Optional[int] = None,
+) -> dict:
+    """Compute hotspot clusters (Haversine DBSCAN when flagged, else grid) & separate noise."""
+    from app.db import settings_store  # local import avoids circular dependency
+
+    base_q = db.query(Incident) if include_near_misses else _analytics_query(db, include_sample)
+    if include_near_misses and not include_sample:
+        base_q = base_q.filter(Incident.is_sample.is_(False))
     rows = (
-        _analytics_query(db, include_sample)
-        .with_entities(Incident.location_lat, Incident.location_lng, Incident.location_label)
+        base_q.with_entities(Incident.location_lat, Incident.location_lng, Incident.location_label, Incident.id)
         .filter(Incident.location_lat.isnot(None), Incident.location_lng.isnot(None))
         .all()
     )
-    return _build_hotspots(rows, grid_precision=grid_precision, top_n=top_n)
-
-
-def count_unlocated_incidents(db: Session, include_sample: bool = True) -> int:
-    return (
-        _analytics_query(db, include_sample)
-        .filter((Incident.location_lat.is_(None)) | (Incident.location_lng.is_(None)))
-        .count()
+    params = settings_store.dbscan_params(db)
+    return compute_hotspots(
+        [GeoPoint(lat=lat, lng=lng, label=label, incident_id=inc_id) for lat, lng, label, inc_id in rows],
+        use_dbscan=flags.is_enabled("dbscan_clustering"),
+        eps_meters=float(eps_meters) if eps_meters is not None else params["eps_meters"],
+        min_samples=int(min_samples) if min_samples is not None else params["min_samples"],
+        min_incidents_fallback=params["min_incidents_fallback"],
+        grid_precision=grid_precision,
+        top_n=top_n,
     )
+
+
+def hotspot_locations(db: Session, grid_precision: int = 3, top_n: int = 10, include_sample: bool = True) -> List[dict]:
+    """Group incidents into a coarse lat/lng grid (or DBSCAN when flagged) to find accident-prone zones."""
+    return hotspot_clusters(
+        db, grid_precision=grid_precision, top_n=top_n, include_sample=include_sample
+    )["hotspots"]
+
+
+def count_unlocated_incidents(
+    db: Session, include_sample: bool = True, include_near_misses: bool = False
+) -> int:
+    q = db.query(Incident) if include_near_misses else _analytics_query(db, include_sample)
+    if include_near_misses and not include_sample:
+        q = q.filter(Incident.is_sample.is_(False))
+    return q.filter((Incident.location_lat.is_(None)) | (Incident.location_lng.is_(None))).count()
 
 
 def analytics_distributions(db: Session, include_sample: bool = True) -> dict:
