@@ -1,0 +1,28 @@
+# RoadGuard AI — Phase 11b Training Pipeline Configuration
+
+target_classes:
+  0: accident
+
+splits:
+  train: 0.70
+  val: 0.15
+  test: 0.15
+  seed: 42
+  prefer_test_datasets:
+    - cctv_accident
+    - accident_benchmark_cctv
+
+deduplication:
+  dhash_size: 8
+  dhash_max_distance: 4
+
+training:
+  base_model: yolov8n.pt
+  epochs: 50
+  imgsz: 640
+  batch: 16
+  patience: 15
+  device: auto
+
+export:
+  app_dropin_path: ../data/models/accident_best.pt

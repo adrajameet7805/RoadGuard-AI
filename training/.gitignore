@@ -1,0 +1,6 @@
+data/
+runs/
+.pytest_cache/
+__pycache__/
+*.pt
+*.pth
