@@ -16,7 +16,7 @@ from app.db.database import get_db
 from app.db.models import ActionHistory, Camera, Incident, Upload
 from app.detection.evidence import ffmpeg_path
 from app.services import analysis_service as svc
-from app.services.alerts import telegram_credentials
+from app.services.alerts import discord_enabled, discord_webhook, telegram_credentials
 from app.services.track_store import track_path
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -78,6 +78,10 @@ def health(db: Session = Depends(get_db)):
                                       "note": None if ffmpeg_path() else
                                       "ffmpeg not found: clips are saved but some browsers may not play them."},
         "telegram": {"configured": bool(token and chat)},
+        "discord": {
+            "configured": bool(discord_webhook()),
+            "enabled": discord_enabled(db),
+        },
     }
 
 

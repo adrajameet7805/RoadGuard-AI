@@ -9,6 +9,7 @@ export interface HealthPayload {
   disk: { free_gb: number; low: boolean };
   clips_playable_in_browser: { available: boolean; note: string | null };
   telegram: { configured: boolean };
+  discord?: { configured: boolean; enabled?: boolean };
 }
 
 export type RowState = "ok" | "warn" | "bad" | "na";
@@ -45,6 +46,14 @@ export function summarizeHealth(h: HealthPayload | null, failed: boolean): Healt
     { id: "clips", label: "Clip playback", state: h.clips_playable_in_browser.available ? "ok" : "warn",
       text: h.clips_playable_in_browser.available ? "H.264 encoding available" : (h.clips_playable_in_browser.note ?? "Unavailable") },
     { id: "telegram", label: "Telegram alerts", state: "na", text: h.telegram.configured ? "Configured (turn on in Settings)" : "Not configured (optional)" },
+    ...(h.discord && (h.discord.configured || h.discord.enabled)
+      ? [{
+          id: "discord",
+          label: "Discord alerts",
+          state: (h.discord.configured ? "ok" : "warn") as RowState,
+          text: h.discord.configured ? "Configured via server env" : "Enabled without DISCORD_WEBHOOK_URL",
+        }]
+      : []),
   ];
 
   // CPU is shown but never decides the overall status: YOLO is SUPPOSED to use all

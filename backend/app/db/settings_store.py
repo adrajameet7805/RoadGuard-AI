@@ -119,6 +119,11 @@ SPECS: Dict[str, Dict[str, Any]] = {
         label="DBSCAN fallback threshold (N)",
         help="If fewer than N located incidents exist, fall back to coarse grid hotspot grouping.",
     ),
+    "discord_enabled": dict(
+        default=False, type="bool",
+        label="Send Discord alerts",
+        help="When on (with ROADGUARD_FLAG_DISCORD_ALERTS and DISCORD_WEBHOOK_URL set), send alerts to Discord.",
+    ),
 }
 
 

@@ -30,7 +30,7 @@ from app.detection.analyzer import StreamAnalyzer
 from app.detection.evidence import EvidenceRecorder
 from app.detection.pipeline import Counters, Hooks, JobCancelled, VideoError, run_video
 from app.jobs import job_manager
-from app.services.alerts import AlertSink, SourceContext, telegram_credentials
+from app.services.alerts import AlertSink, SourceContext, discord_enabled, discord_webhook, telegram_credentials
 from app.services.demo import SimulationDetector
 from app.services.track_store import InspectWriter, TrackWriter
 from app.utils.uploads import UploadError, probe_video
@@ -221,7 +221,17 @@ class AnalysisService:
             ctx = self._source_context(db, upload)
             token, chat = telegram_credentials(db)
             enabled = bool(crud.get_settings(db).telegram_enabled)
-            sink = AlertSink(ctx, lambda m: job_manager.publish(upload_id, m), enabled, token, chat)
+            dc_on = discord_enabled(db)
+            dc_url = discord_webhook()
+            sink = AlertSink(
+                ctx,
+                lambda m: job_manager.publish(upload_id, m),
+                enabled,
+                token,
+                chat,
+                discord_enabled=dc_on,
+                discord_webhook_url=dc_url,
+            )
             evidence = EvidenceRecorder()
             analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink)
             writer = TrackWriter(upload_id)              # box timeline, served to the player later

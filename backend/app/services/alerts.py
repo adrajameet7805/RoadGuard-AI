@@ -4,25 +4,29 @@ alerts.py — what happens when the analyzer raises an alert.
 AlertSink is the bridge between the pure detection code and the outside
 world. For every alert it: (1) stores the incident with its explanation and
 evidence paths, (2) writes the audit trail, (3) pushes a WebSocket event, and
-(4) optionally sends a Telegram message (snapshot + Google Maps link) on a
-background thread so a slow network never slows down video analysis.
+(4) optionally sends Telegram and/or Discord alerts on bounded background
+threads so slow networks or rate limits never stall video analysis.
 """
 
 import datetime as dt
 import json
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from app import flags
 from app.db import crud, history, settings_store
 from app.db.database import SessionLocal
-from app.db.models import Incident
-from app.utils import telegram
+from app.utils import discord, telegram
 
 logger = logging.getLogger("roadguard.alerts")
 _notifier = ThreadPoolExecutor(max_workers=2, thread_name_prefix="notify")
+_discord_notifier = ThreadPoolExecutor(max_workers=2, thread_name_prefix="discord-notify")
+_DISCORD_QUEUE_CAP = 32
+_discord_slots = threading.BoundedSemaphore(_DISCORD_QUEUE_CAP)
 
 
 @dataclass
@@ -44,6 +48,18 @@ def telegram_credentials(db) -> tuple:
             values.get("telegram_chat_id") or telegram.TELEGRAM_CHAT_ID)
 
 
+def discord_webhook() -> str:
+    """Webhook URL from DISCORD_WEBHOOK_URL env var only (never persisted in DB)."""
+    return discord.get_webhook_url()
+
+
+def discord_enabled(db) -> bool:
+    """True only when both ROADGUARD_FLAG_DISCORD_ALERTS and the UI toggle are ON."""
+    if not flags.is_enabled("discord_alerts"):
+        return False
+    return bool(settings_store.get_all(db).get("discord_enabled", False))
+
+
 def media_url(kind: str, path: Optional[str]) -> Optional[str]:
     return f"/media/{kind}/{Path(path).name}" if path else None
 
@@ -55,12 +71,22 @@ def technical_text(alert) -> str:
 
 
 class AlertSink:
-    def __init__(self, ctx: SourceContext, on_event: Callable[[dict], None],
-                 telegram_enabled: bool = False, token: str = "", chat_id: str = ""):
+    def __init__(
+        self,
+        ctx: SourceContext,
+        on_event: Callable[[dict], None],
+        telegram_enabled: bool = False,
+        token: str = "",
+        chat_id: str = "",
+        discord_enabled: bool = False,
+        discord_webhook_url: str = "",
+    ):
         self.ctx = ctx
         self.on_event = on_event
         self.telegram_on = bool(telegram_enabled and token and chat_id)
         self._token, self._chat_id = token, chat_id
+        self.discord_on = bool(discord_enabled and (discord_webhook_url or "").strip())
+        self._discord_url = (discord_webhook_url or "").strip()
 
     # ---- called by StreamAnalyzer ----------------------------------------
     def on_alert(self, alert, incident_id: str, snapshot_path: str) -> None:
@@ -120,15 +146,38 @@ class AlertSink:
         if causes is not None:
             event_payload["probable_causes"] = causes
         self.on_event(event_payload)
-        # Near-misses NEVER fire external alerts (no Telegram/Discord).
+
+        # Near-misses NEVER fire external alerts (no Telegram, no Discord).
+        when_str = dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
         if self.telegram_on and not is_nm:
             text = telegram.build_alert_text(
                 severity=alert.severity, confidence=alert.confidence,
                 short_label=alert.short_label, explanation=alert.plain_explanation,
-                when=dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+                when=when_str,
                 location_label=c.label, lat=c.lat, lng=c.lng,
                 incident_id=incident_id, is_sample=c.is_sample)
             _notifier.submit(self._send_telegram, incident_id, snapshot_path, text)
+
+        if self.discord_on and not is_nm:
+            payload = discord.build_discord_payload(
+                severity=alert.severity, confidence=alert.confidence,
+                short_label=alert.short_label, explanation=alert.plain_explanation,
+                when=when_str,
+                location_label=c.label, lat=c.lat, lng=c.lng,
+                incident_id=incident_id, is_sample=c.is_sample,
+                probable_causes=causes,
+            )
+            if _discord_slots.acquire(blocking=False):
+                try:
+                    _discord_notifier.submit(self._send_discord_guarded, incident_id, snapshot_path, payload)
+                except Exception:  # noqa: BLE001
+                    _discord_slots.release()
+            else:
+                with SessionLocal() as db:
+                    history.record_action(
+                        db, incident_id, "discord_failed", actor="system",
+                        note="Discord notification queue is full.",
+                    )
 
     def on_clip_ready(self, incident_id: str, clip_path: Optional[str]) -> None:
         with SessionLocal() as db:
@@ -150,3 +199,24 @@ class AlertSink:
                 actor="system", note=None if result.ok else result.error)
         if not result.ok:
             logger.warning("Telegram alert for %s failed: %s", incident_id, result.error)
+
+    # ---- Discord (bounded background thread) -----------------------------
+    def _send_discord_guarded(self, incident_id: str, snapshot_path: str, payload: dict) -> None:
+        try:
+            self._send_discord(incident_id, snapshot_path, payload)
+        finally:
+            _discord_slots.release()
+
+    def _send_discord(self, incident_id: str, snapshot_path: str, payload: dict) -> None:
+        result = discord.send_alert(self._discord_url, payload, snapshot_path)
+        safe_err = discord.sanitize_text(result.error or "", self._discord_url) if not result.ok else None
+        with SessionLocal() as db:
+            history.record_action(
+                db,
+                incident_id,
+                "discord_sent" if result.ok else "discord_failed",
+                actor="system",
+                note=None if result.ok else safe_err,
+            )
+        if not result.ok:
+            logger.warning("Discord alert for %s failed: %s", incident_id, safe_err)

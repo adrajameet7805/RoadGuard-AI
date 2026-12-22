@@ -16,6 +16,7 @@ const ACTION_TEXT: Record<string, string> = {
   confirmed: "Confirmed as a real accident", marked_false_alarm: "Marked as a false alarm",
   expired_unverified: "Review time ran out: marked Unverified", reopened: "Reopened for review",
   telegram_sent: "Telegram alert sent", telegram_failed: "Telegram alert failed",
+  discord_sent: "Discord alert sent", discord_failed: "Discord alert failed",
   near_miss_logged: "Near-miss logged (excluded from accident totals)",
 };
 const SIGNAL_LABEL: Record<string, string> = {

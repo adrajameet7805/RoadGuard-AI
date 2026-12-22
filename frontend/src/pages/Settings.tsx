@@ -39,6 +39,9 @@ export function Settings() {
 
   const [testingTelegram, setTestingTelegram] = useState(false);
   const [telegramStatus, setTelegramStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingDiscord, setTestingDiscord] = useState(false);
+  const [discordStatus, setDiscordStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [discordEnv, setDiscordEnv] = useState<{ configured: boolean; masked_webhook: string | null } | null>(null);
 
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
@@ -50,6 +53,20 @@ export function Settings() {
     setTokenInput("");
     setClearToken(false);
   }, [config]);
+
+  useEffect(() => {
+    if (!flags.discord_alerts?.enabled) return;
+    let alive = true;
+    api
+      .get<{ configured: boolean; masked_webhook: string | null }>("/api/discord/status")
+      .then((res) => {
+        if (alive && res && typeof res.configured === "boolean") setDiscordEnv(res);
+      })
+      .catch(() => { /* optional status check */ });
+    return () => {
+      alive = false;
+    };
+  }, [flags.discord_alerts?.enabled]);
 
   if (loading && !draft) {
     return (
@@ -114,6 +131,9 @@ export function Settings() {
       telegram_enabled: draft.telegram_enabled,
       telegram_chat_id: draft.telegram_chat_id,
     };
+    if (typeof draft.discord_enabled === "boolean") {
+      payload.discord_enabled = draft.discord_enabled;
+    }
     if (clearToken) {
       payload.telegram_bot_token = "";
     } else if (tokenInput.trim()) {
@@ -150,6 +170,19 @@ export function Settings() {
       setTelegramStatus({ ok: false, text: extractErrorMessage(err, "Could not send test message") });
     } finally {
       setTestingTelegram(false);
+    }
+  };
+
+  const sendDiscordTest = async () => {
+    setTestingDiscord(true);
+    setDiscordStatus(null);
+    try {
+      const res = await api.post<{ ok: boolean; message: string }>("/api/discord/test", {});
+      setDiscordStatus({ ok: true, text: res.message });
+    } catch (err) {
+      setDiscordStatus({ ok: false, text: extractErrorMessage(err, "Could not send Discord test alert") });
+    } finally {
+      setTestingDiscord(false);
     }
   };
 
@@ -423,6 +456,55 @@ export function Settings() {
             </div>
           </div>
         </Card>
+
+        {flags.discord_alerts?.enabled && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Discord alerts</CardTitle>
+            </CardHeader>
+            <div className="flex flex-col gap-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={Boolean(draft.discord_enabled)}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, discord_enabled: e.target.checked } : d))}
+                />
+                <span>Send Discord alerts when incidents are detected</span>
+              </label>
+
+              <p className="text-xs text-muted">
+                Webhook URL is read from the server environment variable <code>DISCORD_WEBHOOK_URL</code> only (never saved in SQLite or sent to browsers).{" "}
+                {discordEnv?.configured
+                  ? `Configured (${discordEnv.masked_webhook ?? "masked"}).`
+                  : discordEnv
+                  ? "Not configured yet on the server."
+                  : ""}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={testingDiscord}
+                  onClick={() => void sendDiscordTest()}
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                  {testingDiscord ? "Sending..." : "Send test Discord alert"}
+                </Button>
+                {discordStatus && (
+                  <p
+                    role="status"
+                    className={`text-sm ${discordStatus.ok ? "text-success-text" : "text-danger-text"}`}
+                  >
+                    {discordStatus.text}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Card>
+        )}
 
         <div className="flex items-center justify-end gap-3">
           <Button type="submit" disabled={saving}>

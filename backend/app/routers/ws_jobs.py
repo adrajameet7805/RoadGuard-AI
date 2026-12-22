@@ -42,7 +42,7 @@ from app.detection.evidence import EvidenceRecorder
 from app.detection.pipeline import RateMeter
 from app.jobs import job_manager
 from app.services import analysis_service as svc
-from app.services.alerts import AlertSink, SourceContext, telegram_credentials
+from app.services.alerts import AlertSink, SourceContext, discord_enabled, discord_webhook, telegram_credentials
 
 router = APIRouter()
 
@@ -105,6 +105,8 @@ async def webcam(websocket: WebSocket):
             cfg = settings_store.build_detector_config(db)
             token, chat = telegram_credentials(db)
             tg_on = bool(crud.get_settings(db).telegram_enabled)
+            dc_on = discord_enabled(db)
+            dc_url = discord_webhook()
 
         # The browser already throttles to a few FPS, so every received frame is analysed.
         values = {**values, "process_every_nth_frame": 1}
@@ -117,7 +119,15 @@ async def webcam(websocket: WebSocket):
         events: "queue.SimpleQueue[dict]" = queue.SimpleQueue()
         ctx = SourceContext(source_type="webcam", filename=None, camera_id=camera.id if camera else None,
                             lat=lat, lng=lng, label=label)
-        sink = AlertSink(ctx, events.put, tg_on, token, chat)
+        sink = AlertSink(
+            ctx,
+            events.put,
+            tg_on,
+            token,
+            chat,
+            discord_enabled=dc_on,
+            discord_webhook_url=dc_url,
+        )
         evidence = EvidenceRecorder()
         analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink)
         meter, t0, index, sized = RateMeter(), time.monotonic(), 0, False

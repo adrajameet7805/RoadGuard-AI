@@ -30,6 +30,7 @@ export interface ConfigValues {
   telegram_bot_token: string;
   telegram_bot_token_is_set: boolean;
   telegram_chat_id: string;
+  discord_enabled?: boolean;
 }
 
 export interface ConfigResponse {
