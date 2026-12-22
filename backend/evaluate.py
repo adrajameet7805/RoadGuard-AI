@@ -29,6 +29,8 @@ _BACKEND_DIR = Path(__file__).resolve().parent
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
+from dataclasses import replace
+
 from app.config import CLIP_FPS_FALLBACK, DATA_DIR, DEFAULT_SENSITIVITY, YOLO_MODEL_PATH
 from app.detection.signals import DetectorConfig, MultiSignalDetector
 from app.detection.tracker import CentroidIoUTracker
@@ -71,6 +73,7 @@ def _run_clip(
 
     frames_read = 0
     alerts_count = 0
+    near_misses_count = 0
     every_nth = max(1, int(every_nth))
 
     try:
@@ -94,7 +97,11 @@ def _run_clip(
                 detections = detector.detect(small)
                 tracks = tracker.update(detections, frames_read, ts)
                 alerts = engine.update(tracks, frames_read, ts)
-                alerts_count += len(alerts)
+                for a in alerts:
+                    if getattr(a, "is_near_miss", False):
+                        near_misses_count += 1
+                    else:
+                        alerts_count += 1
             frames_read += 1
     finally:
         cap.release()
@@ -108,6 +115,7 @@ def _run_clip(
         "fps": round(fps, 2),
         "duration_seconds": round(frames_read / fps, 3),
         "alerts_count": alerts_count,
+        "near_misses_count": near_misses_count,
     }
 
 
@@ -151,10 +159,13 @@ def _evaluate_with_detector(
     detector: Any,
     config: DetectorConfig,
     every_nth: int,
+    include_near_miss: bool = False,
 ) -> Dict[str, Any]:
     tp = fp = fn = tn = 0
     normal_alerts = 0
     normal_duration_seconds = 0.0
+    near_miss_accident = 0
+    near_miss_normal = 0
     per_clip: List[Dict[str, Any]] = []
     errors: List[Dict[str, str]] = []
 
@@ -165,8 +176,11 @@ def _evaluate_with_detector(
                 errors.append({"file": clip.name, "label": label, "error": res["error"]})
                 continue
 
-            predicted_positive = res["alerts_count"] >= 1
+            nm_count = int(res.get("near_misses_count", 0))
+            positive_count = res["alerts_count"] + (nm_count if include_near_miss else 0)
+            predicted_positive = positive_count >= 1
             if label == "accident":
+                near_miss_accident += nm_count
                 if predicted_positive:
                     tp += 1
                     outcome = "TP"
@@ -174,7 +188,8 @@ def _evaluate_with_detector(
                     fn += 1
                     outcome = "FN"
             else:
-                normal_alerts += res["alerts_count"]
+                near_miss_normal += nm_count
+                normal_alerts += positive_count
                 normal_duration_seconds += res["duration_seconds"]
                 if predicted_positive:
                     fp += 1
@@ -189,12 +204,18 @@ def _evaluate_with_detector(
                     "label": label,
                     "outcome": outcome,
                     "alerts": res["alerts_count"],
+                    "near_misses": nm_count,
                     "duration_seconds": res["duration_seconds"],
                 }
             )
 
     metrics = _compute_metrics(tp, fp, fn, tn, normal_alerts, normal_duration_seconds)
-    return {**metrics, "per_clip": per_clip, "errors": errors}
+    return {
+        **metrics,
+        "near_miss_events": {"accident": near_miss_accident, "normal": near_miss_normal},
+        "per_clip": per_clip,
+        "errors": errors,
+    }
 
 
 def _evaluate_with_dual(
@@ -233,6 +254,20 @@ def _evaluate_with_dual(
     }
 
 
+def _resolve_split_dir(dataset_dir: Path, split: Optional[str]) -> tuple[Path, str]:
+    """Resolve `<dataset_dir>/<split>` when provided or auto-detect `test/` split."""
+    if split:
+        split_dir = dataset_dir / split
+        if not split_dir.exists() or not split_dir.is_dir():
+            raise FileNotFoundError(f"Split directory does not exist: {split_dir}")
+        return split_dir, split
+    if not (dataset_dir / "accident").exists() and not (dataset_dir / "normal").exists():
+        test_dir = dataset_dir / "test"
+        if test_dir.is_dir():
+            return test_dir, "test"
+    return dataset_dir, "held_out"
+
+
 def evaluate_dataset(
     dataset_dir: Path,
     *,
@@ -244,20 +279,24 @@ def evaluate_dataset(
     fine_tuned_model_path: Optional[Path] = None,
     config: Optional[DetectorConfig] = None,
     every_nth: int = 2,
+    split: Optional[str] = None,
+    by_mode: bool = True,
 ) -> Dict[str, Any]:
-    """Evaluate accident/ and normal/ clips and save results to JSON."""
+    """Evaluate accident/ and normal/ clips (optionally under a split/) and save results to JSON."""
     dataset_dir = Path(dataset_dir)
     if not dataset_dir.exists() or not dataset_dir.is_dir():
         raise FileNotFoundError(f"Dataset directory does not exist: {dataset_dir}")
 
-    accident_clips = _list_clips(dataset_dir / "accident")
-    normal_clips = _list_clips(dataset_dir / "normal")
+    eval_root, resolved_split = _resolve_split_dir(dataset_dir, split)
+    accident_clips = _list_clips(eval_root / "accident")
+    normal_clips = _list_clips(eval_root / "normal")
     if not accident_clips and not normal_clips:
         raise ValueError(
-            f"No supported video clips found under {dataset_dir}/accident or {dataset_dir}/normal"
+            f"No supported video clips found under {eval_root}/accident or {eval_root}/normal"
         )
 
-    cfg = config or DetectorConfig(sensitivity=DEFAULT_SENSITIVITY)
+    base_cfg = config or DetectorConfig(sensitivity=DEFAULT_SENSITIVITY)
+    cfg = replace(base_cfg, near_miss=False)
 
     if detector_factory is None:
         from app.detection.detector import VehicleDetector
@@ -268,6 +307,28 @@ def evaluate_dataset(
     rules_only = _evaluate_with_detector(
         accident_clips, normal_clips, rules_detector, cfg, every_nth=every_nth
     )
+
+    near_miss_section: Optional[Dict[str, Any]] = None
+    if by_mode:
+        nm_cfg = replace(base_cfg, near_miss=True)
+        nm_res = _evaluate_with_detector(
+            accident_clips,
+            normal_clips,
+            rules_detector,
+            nm_cfg,
+            every_nth=every_nth,
+            include_near_miss=True,
+        )
+        near_miss_section = {
+            "available": True,
+            "accuracy": nm_res["accuracy"],
+            "precision": nm_res["precision"],
+            "recall": nm_res["recall"],
+            "f1_score": nm_res["f1_score"],
+            "false_alarms_per_hour": nm_res["false_alarms_per_hour"],
+            "confusion_matrix": nm_res["confusion_matrix"],
+            "near_miss_events": nm_res["near_miss_events"],
+        }
 
     ft_section: Dict[str, Any]
     if fine_tuned_detector_factory is not None:
@@ -314,8 +375,26 @@ def evaluate_dataset(
     run_date = dt.datetime.utcnow().isoformat() + "Z"
     name = (dataset_name or dataset_dir.name).strip() or "labelled-dataset"
 
+    rules_summary = {
+        "available": True,
+        "accuracy": rules_only["accuracy"],
+        "precision": rules_only["precision"],
+        "recall": rules_only["recall"],
+        "f1_score": rules_only["f1_score"],
+        "false_alarms_per_hour": rules_only["false_alarms_per_hour"],
+        "confusion_matrix": rules_only["confusion_matrix"],
+    }
+
+    by_mode_payload: Dict[str, Any] = {
+        "rules_only": rules_summary,
+        "rules_plus_finetuned": ft_section,
+    }
+    if near_miss_section is not None:
+        by_mode_payload["rules_plus_near_miss"] = near_miss_section
+
     payload: Dict[str, Any] = {
         "dataset_name": name,
+        "split": resolved_split,
         "run_date": run_date,
         "evaluation_type": "labelled_video_dataset",
         "accuracy": rules_only["accuracy"],
@@ -328,17 +407,10 @@ def evaluate_dataset(
         "normal_hours": rules_only["normal_hours"],
         "normal_alerts": rules_only["normal_alerts"],
         "comparison": {
-            "rules_only": {
-                "available": True,
-                "accuracy": rules_only["accuracy"],
-                "precision": rules_only["precision"],
-                "recall": rules_only["recall"],
-                "f1_score": rules_only["f1_score"],
-                "false_alarms_per_hour": rules_only["false_alarms_per_hour"],
-                "confusion_matrix": rules_only["confusion_matrix"],
-            },
+            "rules_only": rules_summary,
             "rules_plus_finetuned": ft_section,
         },
+        "by_mode": by_mode_payload,
         "per_clip": rules_only["per_clip"],
         "errors": rules_only["errors"],
     }
@@ -373,6 +445,12 @@ def print_report(result: Dict[str, Any], output_path: Path) -> None:
         f"  Rules only            : P={_fmt(ro['precision'])}  R={_fmt(ro['recall'])}  "
         f"F1={_fmt(ro['f1_score'])}  FA/hr={_fmt(ro['false_alarms_per_hour'], '')}"
     )
+    nm = result.get("by_mode", {}).get("rules_plus_near_miss")
+    if nm and nm.get("available"):
+        print(
+            f"  Rules + near-miss     : P={_fmt(nm['precision'])}  R={_fmt(nm['recall'])}  "
+            f"F1={_fmt(nm['f1_score'])}  FA/hr={_fmt(nm['false_alarms_per_hour'], '')}"
+        )
     if ft.get("available"):
         print(
             f"  Rules + fine-tuned    : P={_fmt(ft['precision'])}  R={_fmt(ft['recall'])}  "
@@ -411,6 +489,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--min-signals", type=int, default=2)
     parser.add_argument("--cooldown", type=float, default=15.0)
     parser.add_argument("--resize-width", type=int, default=640)
+    parser.add_argument(
+        "--split",
+        default=None,
+        help="Optional held-out split subdirectory (e.g. 'test' -> <dataset-dir>/test/{accident,normal}).",
+    )
+    parser.add_argument(
+        "--no-by-mode",
+        action="store_true",
+        help="Skip computing additional per-mode breakdown (rules_plus_near_miss).",
+    )
 
     args = parser.parse_args(argv)
     cfg = DetectorConfig(
@@ -429,6 +517,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         fine_tuned_model_path=Path(args.fine_tuned_model) if args.fine_tuned_model else None,
         config=cfg,
         every_nth=args.every_nth,
+        split=args.split,
+        by_mode=not args.no_by_mode,
     )
     print_report(result, out)
     return 0

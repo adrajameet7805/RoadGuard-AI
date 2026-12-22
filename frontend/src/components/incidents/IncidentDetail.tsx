@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SampleBadge, SourceBadge } from "@/components/live/SourceBadge";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { RULE_LABELS, fromIncident } from "@/lib/alerts";
+import { mediaUrl } from "@/lib/api";
 import { formatClock } from "@/lib/live";
 import { parseServerDate } from "@/lib/time";
 import type { HistoryEntry } from "@/hooks/useIncidentList";
@@ -67,6 +68,9 @@ export function IncidentDetail({ incident, history, loading, error, historyError
   const lat = incident.location_lat, lng = incident.location_lng;
   const copy = async () => { try { await navigator.clipboard.writeText(incident.id); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
 
+  const snapshotSrc = mediaUrl(incident.snapshot_url);
+  const clipSrc = mediaUrl(incident.clip_url);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -77,13 +81,13 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         {incident.source_type && <SourceBadge source={incident.source_type} />}
       </div>
 
-      {incident.snapshot_url && !snapFailed
-        ? <img src={incident.snapshot_url} alt={`Evidence snapshot of the ${a.shortLabel} incident, with the vehicles involved outlined in red`} onError={() => setSnapFailed(true)} className="w-full rounded-md border border-line bg-elevated object-contain" />
+      {snapshotSrc && !snapFailed
+        ? <img src={snapshotSrc} alt={`Evidence snapshot of the ${a.shortLabel} incident, with the vehicles involved outlined in red`} onError={() => setSnapFailed(true)} className="w-full rounded-md border border-line bg-elevated object-contain" />
         : <p className="rounded-md border border-dashed border-line px-4 py-10 text-center text-sm text-muted">Snapshot not available.</p>}
 
-      {incident.clip_url && !clipFailed
-        ? <video src={incident.clip_url} controls preload="metadata" aria-label="Evidence clip" onError={() => setClipFailed(true)} className="w-full rounded-md bg-black" />
-        : <p className="text-xs text-muted">{incident.clip_url ? "The evidence clip could not be played in this browser." : "Evidence clip: not available for this incident."}</p>}
+      {clipSrc && !clipFailed
+        ? <video src={clipSrc} controls preload="metadata" aria-label="Evidence clip" onError={() => setClipFailed(true)} className="w-full rounded-md bg-black" />
+        : <p className="text-xs text-muted">{clipSrc ? "The evidence clip could not be played in this browser." : "Evidence clip: not available for this incident."}</p>}
 
       <section aria-label="Why this was flagged">
         <h3 className="mb-2 text-sm font-semibold">Why this was flagged</h3>

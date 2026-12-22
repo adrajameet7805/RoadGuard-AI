@@ -23,6 +23,8 @@ describe("About (Help & Documentation)", () => {
     expect(await screen.findByRole("heading", { name: "Help & Documentation" })).toBeInTheDocument();
     expect(screen.getByText(/NOT a probability/)).toBeInTheDocument();
     expect(screen.getByText(/Night and low-light footage/)).toBeInTheDocument();
+    expect(screen.getByText(/Optional capabilities/i)).toBeInTheDocument();
+    expect(screen.getByText(/ROADGUARD_FLAG_ANPR_PRIVACY/)).toBeInTheDocument();
     expect(screen.getByText("250 MB")).toBeInTheDocument();
     expect(screen.getByText(".webm")).toBeInTheDocument();
     for (const s of SHORTCUTS) {

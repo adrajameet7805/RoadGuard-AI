@@ -57,6 +57,47 @@ const LIMITATIONS = [
   "Camera angle and perspective: steep side or overhead angles distort pixel speeds compared to flat road views.",
   "Low resolution or low frame rate: very short impacts can happen between sampled frames when resolution or FPS drops.",
   "Rule-based false positives: hard emergency braking, reversing, or sharp legal turns can trigger rules—which is why human review is mandatory and expired alerts become Unverified, never auto-confirmed.",
+  "Camera speed calibration: 2-point / 4-point estimates include an error margin and are valid only near the calibrated road region; camera movement invalidates calibration.",
+  "ANPR / OCR (optional flag): license-plate reading runs only on confirmed incidents and falls back to 'Not available' under motion blur, small/angled plates, or when optional OCR dependencies are not installed.",
+  "Training on CPU: fine-tuning custom YOLO weights in training/ requires a GPU (e.g. free Google Colab or Kaggle notebook); CPU training is impractical for full epochs.",
+];
+
+const OPTIONAL_FEATURES = [
+  {
+    name: "Frame & signal inspection",
+    env: "ROADGUARD_FLAG_INSPECT_MODE",
+    desc: "Records per-frame normalized speeds, track IoUs, rule candidates, and cooldown blocks during analysis.",
+  },
+  {
+    name: "Probable cause & near-miss",
+    env: "ROADGUARD_FLAG_PROBABLE_CAUSE / ROADGUARD_FLAG_NEAR_MISS",
+    desc: "Deterministic collision-pattern lookup table (with 'Undetermined' fallback) plus separate near-miss logging excluded from confirmed totals and alerts.",
+  },
+  {
+    name: "DBSCAN hotspot clustering",
+    env: "ROADGUARD_FLAG_DBSCAN_CLUSTERING",
+    desc: "Haversine eps (meters) and min_samples spatial clustering for real-coordinate incidents, separating noise and falling back to grid clustering below minimum counts.",
+  },
+  {
+    name: "Discord + Telegram webhooks",
+    env: "ROADGUARD_FLAG_DISCORD_ALERTS",
+    desc: "Independent queued webhook notifications alongside Telegram with timeouts, 429 retries, and masked secrets.",
+  },
+  {
+    name: "Dual-detector fusion",
+    env: "ROADGUARD_FLAG_DUAL_DETECTOR",
+    desc: "Optionally loads a local fine-tuned YOLO weights file alongside YOLOv8n when present on disk, falling back cleanly if missing or corrupt.",
+  },
+  {
+    name: "Per-camera speed calibration",
+    env: "ROADGUARD_FLAG_SPEED_CALIBRATION",
+    desc: "2-point scale or 4-point homography converting pixel motion to estimated km/h (+/- error) inside the calibrated road zone.",
+  },
+  {
+    name: "ANPR & privacy controls",
+    env: "ROADGUARD_FLAG_ANPR_PRIVACY",
+    desc: "Confirmed-incidents-only Indian plate normalization/OCR with confidence cutoff, instant purge, retention auto-purge, masked exports, and audit log.",
+  },
 ];
 
 const FAQS = [
@@ -73,8 +114,8 @@ const FAQS = [
     a: "Precision, recall, and F1 cannot be measured from ordinary unlabelled uploads. They appear only after running backend/evaluate.py against a labelled dataset of accident and normal clips.",
   },
   {
-    q: "Where is my video and Telegram token stored?",
-    a: "Everything runs locally on your machine using SQLite and local disk storage. Your Telegram bot token is stored only in the local database and is never returned to the browser.",
+    q: "Where are my videos, plates, and alert credentials stored?",
+    a: "Locally by default using SQLite and local disk storage (or an operator-configured DATABASE_URL). Bot tokens and webhook URLs live in environment variables or server-side encrypted/masked storage and are never returned unmasked to the browser. ANPR plates are excluded from alerts by default and can be purged on demand.",
   },
 ];
 
@@ -173,6 +214,27 @@ export function About() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Optional capabilities (feature-flagged, OFF by default)</CardTitle>
+          <Link to="/settings" className="text-xs text-primary-text hover:underline">
+            View active flags
+          </Link>
+        </CardHeader>
+        <p className="mb-3 text-xs text-fg-2">
+          All advanced capabilities sit behind environment-variable flags so baseline behavior stays unchanged unless explicitly enabled.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {OPTIONAL_FEATURES.map((f) => (
+            <div key={f.name} className="rounded-sm border border-line bg-elevated/50 p-3">
+              <p className="text-sm font-medium text-fg">{f.name}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-muted">{f.env}</p>
+              <p className="mt-1.5 text-xs text-fg-2">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 text-warning-text" aria-hidden="true" />
             <CardTitle>Known limitations</CardTitle>
@@ -251,7 +313,7 @@ export function About() {
           {[
             "Python",
             "FastAPI",
-            "SQLite",
+            "SQLite / SQLAlchemy",
             "OpenCV",
             "Ultralytics YOLOv8n",
             "ReportLab",
@@ -261,7 +323,7 @@ export function About() {
             "Tailwind CSS",
             "Leaflet",
             "Recharts",
-            "Telegram Bot API",
+            "Telegram & Discord Webhooks",
           ].map((t) => (
             <span key={t} className="rounded-full border border-line bg-elevated px-3 py-1 text-xs text-fg-2">
               {t}

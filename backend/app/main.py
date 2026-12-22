@@ -6,6 +6,8 @@ Auto docs at:  http://localhost:8000/docs
 """
 
 import asyncio
+import os
+from typing import List
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,19 +22,34 @@ from app.routers import upload, incidents, analytics, settings, ws
 from app.routers import uploads, cameras, config_api, telegram_api, discord_api, anpr_api, system, ws_jobs, demo, overview, reports, flags_api
 from app.services import analysis_service
 
+
+def parse_cors_origins(raw: str | None = None) -> List[str]:
+    """Parse comma-separated CORS_ORIGINS / ALLOWED_ORIGINS env vars safely."""
+    val = (
+        (os.getenv("CORS_ORIGINS") or os.getenv("ALLOWED_ORIGINS") or "")
+        if raw is None
+        else raw
+    ).strip()
+    if not val:
+        return ["*"]
+    origins = [item.strip().rstrip("/") for item in val.split(",") if item.strip()]
+    return origins or ["*"]
+
+
 app = FastAPI(
     title="RoadGuard AI",
-    description="Intelligent road accident detection — final year project backend.",
+    description="Explainable real-time road accident detection and traffic-intelligence API.",
     version="1.0.0",
 )
 
 # Reject oversized uploads from the Content-Length header, before the body is received.
 app.add_middleware(UploadSizeLimitMiddleware)
 
-# Dev-friendly CORS: the React dev server runs on a different port.
+# Configurable via CORS_ORIGINS (comma-separated) for Vercel / HF Spaces / tunnels;
+# defaults to "*" for local Vite dev.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=parse_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

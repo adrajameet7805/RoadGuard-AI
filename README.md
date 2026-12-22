@@ -1,7 +1,9 @@
 # RoadGuard AI
 
 An explainable, 100% free and open-source road accident detection and traffic-intelligence platform.
-Upload dashcam/CCTV footage or stream a webcam; RoadGuard AI detects and tracks vehicles and road users on a laptop CPU, flags likely accidents using transparent multi-signal rules (not a black-box score), records snapshot + H.264 clip evidence, and provides live review, interactive mapping, analytics, PDF/CSV reports, and optional Telegram alerts.
+Upload dashcam/CCTV footage or stream a webcam; RoadGuard AI detects and tracks vehicles and road users on a laptop CPU, flags likely accidents using transparent multi-signal rules (not a black-box score), records snapshot + H.264 clip evidence, and provides live review, interactive mapping, analytics, PDF/CSV reports, and optional Telegram/Discord alerts.
+
+Additional advanced capabilities (frame inspection, probable cause, near-miss tracking, DBSCAN hotspots, Discord alerts, dual-detector fusion, speed calibration, and ANPR with privacy controls) are included behind OFF-by-default environment feature flags. See [docs/WHATS_NEW_AND_VIVA.md](docs/WHATS_NEW_AND_VIVA.md).
 
 No paid APIs. No cloud billing. No GPU required.
 
@@ -146,20 +148,31 @@ Frontend tests intentionally run in `TZ=Asia/Kolkata` (`src/test/setup.ts`) so U
 
 ### Offline labelled evaluation (`evaluate.py`)
 
-Place labelled clips into `<dataset_dir>/accident/` and `<dataset_dir>/normal/`, then run:
+Place labelled clips into `<dataset_dir>/accident/` and `<dataset_dir>/normal/` (or under `<dataset_dir>/test/{accident,normal}` with `--split test` for a held-out split), then run:
 
 ```bash
 cd backend
-python evaluate.py --dataset-dir ../data/eval_dataset --dataset-name "My-Eval-Set"
+python evaluate.py --dataset-dir ../data/eval_dataset --split test --dataset-name "My-Eval-Set"
 ```
 
-This prints **Accuracy**, **Precision**, **Recall**, **F1 score**, **Confusion matrix**, **False alarms per hour**, and a **"Rules only" vs "Rules + fine-tuned model"** comparison, and writes `data/evaluation/latest.json` (read live by **Overview** and **Analytics**).
+This prints **Accuracy**, **Precision**, **Recall**, **F1 score**, **Confusion matrix**, **False alarms per hour**, and a per-mode breakdown (`rules_only`, `rules_plus_near_miss`, and `rules_plus_finetuned`), writing `data/evaluation/latest.json` (read live by **Overview** and **Analytics**).
 
-If you do not have a fine-tuned model yet, the comparison reports `"Not available"` and explains how to train one for free using **Roboflow Universe** / **Kaggle** and `yolo detect train`, then pass `--fine-tuned-model path/to/best.pt`.
+If you do not have a fine-tuned model yet, `rules_plus_finetuned` reports `"Not available"` and points to the Roboflow / Kaggle training workflow. To train custom weights cleanly without data leakage (and on a free Colab/Kaggle GPU — laptop CPU training is impractical), see [`training/README.md`](training/README.md) and pass `--fine-tuned-model path/to/best.pt`.
 
 ---
 
-## 7. Troubleshooting
+## 7. Optional feature flags & deployment
+
+- **Feature flags:** All 8 experimental flags (`ROADGUARD_FLAG_*`) default to `false`. Inspect active flags via `GET /api/flags` or on the Settings page, and enable them only in `backend/.env` or your host environment variables (see [`.env.example`](.env.example)).
+- **Cloud / hybrid deployment:**
+  - **Frontend on Vercel:** [`frontend/vercel.json`](frontend/vercel.json) + `VITE_API_BASE_URL` pointing to your backend URL.
+  - **Backend on Hugging Face Spaces:** [`backend/Dockerfile`](backend/Dockerfile) (CPU, port `7860`, health check on `/api/health`) + `CORS_ORIGINS` and optional `DATABASE_URL` (PostgreSQL recommended for persistence on free ephemeral containers).
+  - **Laptop + Cloudflare Tunnel fallback:** run the backend locally (`uvicorn app.main:app --port 8000`) and expose it over HTTPS/WSS with `cloudflared tunnel --url http://localhost:8000`.
+  - Full step-by-step setup & honest limitations: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## 8. Troubleshooting
 
 | Issue | Cause & Fix |
 |---|---|

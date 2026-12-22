@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import type { LocationPayload } from "./alerts";
 import type { UploadView } from "./overview";
 
@@ -49,7 +50,7 @@ export function uploadVideo(
     else { form.append("location_lat", String(loc.location_lat)); form.append("location_lng", String(loc.location_lng)); }
     if (loc.location_label) form.append("location_label", loc.location_label);
 
-    xhr.open("POST", "/api/uploads");
+    xhr.open("POST", apiUrl("/api/uploads"));
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {

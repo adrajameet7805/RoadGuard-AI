@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, wsUrl } from "@/lib/api";
 
 /** Review countdown from Settings (default 10 s while the setting is loading or unreachable). */
 export function useAlertCountdownSeconds(): number {
@@ -21,7 +21,7 @@ export function useWebSocketHealth(): "checking" | "connected" | "unreachable" {
     let timer: number | undefined;
     const probe = () => {
       let answered = false;
-      const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/jobs/healthcheck`;
+      const url = wsUrl("/ws/jobs/healthcheck");
       let ws: WebSocket;
       try { ws = new WebSocket(url); } catch { setState("unreachable"); return; }
       ws.onmessage = () => { answered = true; if (alive) setState("connected"); ws.close(); };

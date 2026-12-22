@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { SampleBadge } from "@/components/live/SourceBadge";
-import { api } from "@/lib/api";
+import { api, apiUrl } from "@/lib/api";
 import {
   buildReportPayload,
   type ReportFiltersInput,
@@ -110,7 +110,7 @@ export function Reports() {
         title: `${format.toUpperCase()} report generated`,
         description: `Saved to report history (${saved.row_count ?? 0} row(s)).`,
       });
-      triggerDownload(saved.download_url, `roadguard_${saved.report_type}_${saved.id}.${saved.format}`);
+      triggerDownload(apiUrl(saved.download_url), `roadguard_${saved.report_type}_${saved.id}.${saved.format}`);
       void history.refetch();
     } catch (e) {
       toast.push({
@@ -481,7 +481,7 @@ export function Reports() {
                 </div>
                 {r.file_exists ? (
                   <a
-                    href={r.download_url}
+                    href={apiUrl(r.download_url)}
                     download
                     className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-line-strong bg-elevated px-3 text-xs font-medium text-fg hover:bg-hover"
                   >

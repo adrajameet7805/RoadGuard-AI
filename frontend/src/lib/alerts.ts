@@ -1,6 +1,7 @@
 import type { Incident, IncidentStatus, Severity } from "./types";
 import type { SourceType } from "./live";
 import type { LiveIncident } from "@/hooks/useUploadJob";
+import { mediaUrl } from "./api";
 
 /** One shape for "an incident the operator reviews", whether it just arrived over the
  * WebSocket or was loaded from the database. */
@@ -19,7 +20,7 @@ export const RULE_LABELS: Record<string, string> = {
 export function fromLive(i: LiveIncident): AlertData {
   return {
     id: i.id, severity: i.severity, confidence: i.confidence, shortLabel: i.short_label, rules: i.rules,
-    explanation: i.explanation, snapshotUrl: i.snapshot_url, clipUrl: i.clip_url, onsetSeconds: i.onset_seconds,
+    explanation: i.explanation, snapshotUrl: mediaUrl(i.snapshot_url), clipUrl: mediaUrl(i.clip_url), onsetSeconds: i.onset_seconds,
     createdAt: i.created_at, status: (i.status as IncidentStatus) ?? "pending_review", isSample: i.is_sample,
     locationLabel: i.location.label, sourceType: i.source_type,
   };
@@ -29,8 +30,8 @@ export function fromIncident(i: Incident): AlertData {
   return {
     id: i.id, severity: i.severity, confidence: i.confidence,
     shortLabel: i.short_label ?? i.triggered_rules.map((r) => RULE_LABELS[r] ?? r).join(" + "),
-    rules: i.triggered_rules, explanation: i.plain_explanation ?? null, snapshotUrl: i.snapshot_url ?? null,
-    clipUrl: i.clip_url ?? null, onsetSeconds: i.onset_timestamp_seconds ?? i.video_timestamp_seconds ?? null,
+    rules: i.triggered_rules, explanation: i.plain_explanation ?? null, snapshotUrl: mediaUrl(i.snapshot_url),
+    clipUrl: mediaUrl(i.clip_url), onsetSeconds: i.onset_timestamp_seconds ?? i.video_timestamp_seconds ?? null,
     createdAt: i.created_at, status: i.status, isSample: !!i.is_sample, locationLabel: i.location_label,
     sourceType: i.source_type ?? null,
   };

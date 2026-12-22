@@ -1,7 +1,19 @@
-// Base URL is empty because vite.config.ts proxies /api and /media to the
-// FastAPI backend during dev, and in production both are served behind the
-// same reverse proxy — see docs for the deployment note.
-const BASE_URL = "";
+// Empty when served behind Vite proxy (dev) or a single-origin reverse proxy.
+// Set VITE_API_BASE_URL (e.g. https://your-space.hf.space) when deploying the
+// frontend separately (such as Vercel).
+const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const BASE_URL = rawBase.trim().replace(/\/+$/, "");
+
+export function apiUrl(path: string): string {
+  if (/^(https?:|blob:|data:)/i.test(path)) return path;
+  if (!BASE_URL) return path;
+  return `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function mediaUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return apiUrl(path);
+}
 
 export class ApiError extends Error {
   status: number;
@@ -12,7 +24,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(apiUrl(path), {
     headers: options.body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     ...options,
   });
@@ -41,7 +53,11 @@ export const api = {
 };
 
 export function wsUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (BASE_URL) {
+    return `${BASE_URL.replace(/^http/i, "ws")}${normalized}`;
+  }
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   // Dev server proxies /ws to the backend (see vite.config.ts)
-  return `${protocol}//${window.location.host}${path}`;
+  return `${protocol}//${window.location.host}${normalized}`;
 }
