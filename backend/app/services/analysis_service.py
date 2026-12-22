@@ -22,6 +22,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional
 
+from app import flags
 from app.db import crud, settings_store
 from app.db.database import SessionLocal
 from app.db.models import Camera, Upload
@@ -31,7 +32,7 @@ from app.detection.pipeline import Counters, Hooks, JobCancelled, VideoError, ru
 from app.jobs import job_manager
 from app.services.alerts import AlertSink, SourceContext, telegram_credentials
 from app.services.demo import SimulationDetector
-from app.services.track_store import TrackWriter
+from app.services.track_store import InspectWriter, TrackWriter
 from app.utils.uploads import UploadError, probe_video
 
 logger = logging.getLogger("roadguard.analysis")
@@ -188,6 +189,7 @@ class AnalysisService:
         phase = "validation"
         counters = Counters()
         writer = None
+        inspect_writer = None
         db = SessionLocal()
         try:
             upload = db.get(Upload, upload_id)
@@ -204,6 +206,7 @@ class AnalysisService:
             values = settings_store.get_all(db)
             cfg = settings_store.build_detector_config(db)
             cfg.frame_width = min(int(values["resize_width"]), info.width)   # real analysed width
+            cfg.inspect = flags.is_enabled("inspect_mode")
             # The labelled simulated demo brings its own stand-in detector (no model needed);
             # every real upload uses YOLO.
             detector = SimulationDetector() if upload.source_type == "simulated_demo" else get_detector()
@@ -222,6 +225,7 @@ class AnalysisService:
             evidence = EvidenceRecorder()
             analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink)
             writer = TrackWriter(upload_id)              # box timeline, served to the player later
+            inspect_writer = InspectWriter(upload_id) if cfg.inspect else None
             last_db = [0.0]
 
             def on_progress(c: Counters):
@@ -234,6 +238,8 @@ class AnalysisService:
 
             def on_result(r):
                 writer.write(r)
+                if inspect_writer:
+                    inspect_writer.write(r)
                 job_manager.publish(upload_id, {
                     "type": "detections", "frame_index": r.frame_index, "timestamp": r.timestamp,
                     "width": r.width, "height": r.height,
@@ -247,6 +253,8 @@ class AnalysisService:
             hooks = Hooks(on_progress, on_result, lambda: upload_id in self._cancel)
             counters = run_video(upload.stored_path, analyzer, info, hooks)
             writer.close()
+            if inspect_writer:
+                inspect_writer.close()
 
             # ---- Report generation: finish evidence + save the summary ------
             phase = "reporting"
@@ -280,6 +288,8 @@ class AnalysisService:
         finally:
             if writer:
                 writer.close()
+            if inspect_writer:
+                inspect_writer.close()
             db.close()
             with self._lock:
                 self._active = None

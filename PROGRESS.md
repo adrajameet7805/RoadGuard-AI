@@ -1,0 +1,25 @@
+# RoadGuard AI — Phase 10+ Progress Tracker
+
+## Rules
+- **Additive only:** Do not break or rewrite working Phases 1–9 features; keep existing behaviour unchanged when new flags are OFF.
+- **Flags OFF by default:** Every new Phase 10+ capability starts disabled by default and is gated behind explicit feature flags.
+- **Additive migrations with up/down:** Database changes are versioned additive SQL migrations with explicit `up` and `down` paths (never dropping/deleting user rows in `up`, and keeping `down` separate from `app/db/migrate.py`'s forward `*.sql` discovery).
+- **Free & open-source:** Zero paid APIs, zero proprietary SDKs, zero cloud billing.
+- **CPU-only runtime:** Everything must run on a standard laptop CPU with no GPU requirement.
+- **Honest labels & fallbacks:** Any uncalibrated, disabled, or unmeasurable metric returns `null` in the API and `"Not available"` (+ reason) in the UI; demo/simulated outputs stay visibly labelled.
+- **Secrets in env vars only:** New secrets (Discord webhooks/tokens, Telegram tokens, etc.) are read from environment variables only and never returned to the browser or committed to git.
+- **Stop and ask on any conflict:** Before coding any part, inspect hook points (Step 0), surface ambiguities/conflicts, and wait for `"go"`.
+
+## 9-Part Roadmap
+
+| Part | Phase | Scope | Dependencies | Status | Git Tag | Date |
+|---|---|---|---|---|---|---|
+| P1 | Ph10 | Inspect + feature flags | — | DONE | `p1-inspect-flags` | 2026-12-22 |
+| P2 | Ph12 | Probable cause + near-miss | — | NOT STARTED | — | — |
+| P3 | Ph14 | DBSCAN clustering | — | NOT STARTED | — | — |
+| P4 | Ph15 | Discord + Telegram alerts | — | NOT STARTED | — | — |
+| P5 | Ph11 | Dual-detector | — | NOT STARTED | — | — |
+| P6 | Ph13 | Speed calibration | — | NOT STARTED | — | — |
+| P7 | Ph11b | Training pipeline | P5 | NOT STARTED | — | — |
+| P8 | Ph16 | ANPR + privacy | P2 | NOT STARTED | — | — |
+| P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | NOT STARTED | — | — |

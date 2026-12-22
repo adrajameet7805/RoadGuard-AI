@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { CameraManager } from "@/components/settings/CameraManager";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useTheme, type ThemePreference } from "@/hooks/useTheme";
 import {
   type ConfigSpec,
@@ -26,6 +27,7 @@ function specFor(specs: ConfigSpec[], key: string): ConfigSpec | undefined {
 
 export function Settings() {
   const { config, loading, error, refetch, saveConfig } = useConfigSettings();
+  const { flags } = useFeatureFlags();
   const { setPreference } = useTheme();
   const toast = useToast();
 
@@ -471,6 +473,37 @@ export function Settings() {
           </div>
         </div>
       </Card>
+
+      {Object.keys(flags).length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Experimental feature flags (env-controlled)</CardTitle>
+          </CardHeader>
+          <p className="mb-3 text-xs text-muted">
+            All Phase 10+ flags are OFF by default and controlled via server environment variables.
+          </p>
+          <ul className="divide-y divide-line text-sm">
+            {Object.values(flags).map((f) => (
+              <li key={f.key} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-fg">
+                    {f.label}{" "}
+                    <code className="ml-1 text-[11px] text-muted">{f.env_var}</code>
+                  </p>
+                  <p className="text-xs text-muted">{f.description}</p>
+                </div>
+                <span
+                  className={`rounded px-2 py-0.5 text-xs font-medium ${
+                    f.enabled ? "bg-success/15 text-success-text" : "bg-elevated text-muted"
+                  }`}
+                >
+                  {f.enabled ? "ON" : "OFF"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Modal
         open={confirmClearOpen}

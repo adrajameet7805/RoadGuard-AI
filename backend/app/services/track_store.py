@@ -26,6 +26,32 @@ def track_path(upload_id: str) -> Path:
     return TRACKS_DIR / f"{upload_id}.jsonl"
 
 
+def inspect_path(upload_id: str) -> Path:
+    return TRACKS_DIR / f"{upload_id}.inspect.jsonl"
+
+
+class InspectWriter:
+    """Append-only diagnostic trace written only when inspect_mode flag is ON."""
+
+    def __init__(self, upload_id: str, directory: Optional[Path] = None):
+        self.path = (directory or TRACKS_DIR) / f"{upload_id}.inspect.jsonl"
+        self._fh = self.path.open("w", encoding="utf-8")
+        self._since_flush = 0
+
+    def write(self, result) -> None:
+        if not result.inspection:
+            return
+        record = {"t": round(result.timestamp, 3), "f": result.frame_index, **result.inspection}
+        self._fh.write(json.dumps(record, separators=(",", ":")) + "\n")
+        self._since_flush += 1
+        if self._since_flush >= _FLUSH_EVERY:
+            self._fh.flush()
+            self._since_flush = 0
+
+    def close(self) -> None:
+        self._fh.close()
+
+
 class TrackWriter:
     def __init__(self, upload_id: str, directory: Optional[Path] = None):
         self.path = (directory or TRACKS_DIR) / f"{upload_id}.jsonl"

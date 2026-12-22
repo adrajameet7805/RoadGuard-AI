@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app import flags
 from app.config import UPLOADS_DIR
 from app.db import settings_store
 from app.db.database import get_db
@@ -25,7 +26,7 @@ from app.detection.pipeline import Counters
 from app.jobs import job_manager
 from app.models.schemas_v2 import UploadListOut, UploadOut
 from app.services.analysis_service import service, stage_view
-from app.services.track_store import read_window, track_path
+from app.services.track_store import inspect_path, read_window, track_path
 from app.utils.uploads import UploadError, save_upload_safely
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
@@ -244,4 +245,36 @@ def get_tracks(upload_id: str, start: float = Query(0, ge=0), end: Optional[floa
         "simulated": row.source_type == "simulated_demo",
         "width": first["w"] if first else None, "height": first["h"] if first else None,
         "start": start, "end": end, "frames": window["frames"], "next_start": window["next_start"],
+    }
+
+
+@router.get("/{upload_id}/inspect")
+def get_inspect_trace(
+    upload_id: str,
+    start: float = Query(0, ge=0),
+    end: Optional[float] = Query(None, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Per-frame signal/track inspection trace (enabled only when ROADGUARD_FLAG_INSPECT_MODE=true)."""
+    row = db.get(Upload, upload_id)
+    if not row:
+        raise HTTPException(404, "Upload not found")
+    if not flags.is_enabled("inspect_mode"):
+        return {
+            "upload_id": upload_id,
+            "enabled": False,
+            "reason": "Not available: inspect_mode feature flag is OFF (ROADGUARD_FLAG_INSPECT_MODE=false).",
+            "frames": [],
+            "next_start": None,
+        }
+    end = start + 30 if end is None else min(end, start + 120)
+    window = read_window(inspect_path(upload_id), start, end)
+    return {
+        "upload_id": upload_id,
+        "enabled": True,
+        "start": start,
+        "end": end,
+        "frames": window["frames"],
+        "next_start": window["next_start"],
+        "reason": None if window["frames"] else "Not available: no inspection trace was recorded for this upload.",
     }

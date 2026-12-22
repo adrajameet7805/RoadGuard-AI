@@ -50,6 +50,7 @@ class FrameResult:
     tracks: List[TrackView] = field(default_factory=list)
     alerts: List[AccidentAlert] = field(default_factory=list)
     preview_jpeg: Optional[bytes] = None
+    inspection: Optional[dict] = None
 
 
 class StreamAnalyzer:
@@ -98,7 +99,17 @@ class StreamAnalyzer:
                 box=tuple(round(v, 1) for v in box),
                 flagged=self._flagged_until.get(tid, -1) >= timestamp))
 
-        result = FrameResult(frame_index, timestamp, w, h, True, len(detections), views, alerts)
+        result = FrameResult(
+            frame_index,
+            timestamp,
+            w,
+            h,
+            True,
+            len(detections),
+            views,
+            alerts,
+            inspection=self.engine.last_inspection if self.engine.cfg.inspect else None,
+        )
         if preview:
             result.preview_jpeg = self._preview(small, views)
         return result

@@ -150,4 +150,28 @@ describe("Settings", () => {
     );
     expect((await screen.findAllByText(/Removed 2 sample incident\(s\)/)).length).toBeGreaterThanOrEqual(1);
   });
+
+  it("shows env-controlled feature flags with OFF default state", async () => {
+    mockApi({
+      "/api/config": configPayload(),
+      "/api/cameras": [],
+      "/api/flags": {
+        flags: {
+          inspect_mode: {
+            key: "inspect_mode",
+            enabled: false,
+            default: false,
+            env_var: "ROADGUARD_FLAG_INSPECT_MODE",
+            source: "default",
+            label: "Frame & Signal Inspection",
+            description: "Record per-frame normalized speeds and IoUs.",
+          },
+        },
+      },
+    });
+    renderPage(<Settings />, "/settings");
+    expect(await screen.findByText("Experimental feature flags (env-controlled)")).toBeInTheDocument();
+    expect(screen.getByText("Frame & Signal Inspection")).toBeInTheDocument();
+    expect(screen.getByText("OFF")).toBeInTheDocument();
+  });
 });

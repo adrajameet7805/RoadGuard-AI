@@ -72,6 +72,7 @@ class DetectorConfig:
     overlap_onset_lookback: int = 15   # how long an overlap onset stays "recent" (points)
     motion_lookback: int = 20          # how far back drop/stop memory reaches (points)
     direction_latch: int = 3           # a sharp turn stays active this many points
+    inspect: bool = False              # Ph10: capture per-frame diagnostic trace when flag ON
 
 
 @dataclass
@@ -122,12 +123,14 @@ class MultiSignalDetector:
         self._pair_iou: Dict[FrozenSet[int], deque] = {}
         self._episodes: Dict[FrozenSet[int], _Episode] = {}
         self._recent_alerts: List[Tuple[float, float, float, FrozenSet[int]]] = []
+        self.last_inspection: Optional[dict] = None
 
     def reset(self) -> None:
         """Call between videos so state never leaks from one to the next."""
         self._pair_iou.clear()
         self._episodes.clear()
         self._recent_alerts.clear()
+        self.last_inspection = None
 
     # ------------------------------------------------------------------
     def _thr(self, base: float, easier_when_higher: bool) -> float:
@@ -265,6 +268,7 @@ class MultiSignalDetector:
         # Persistence: an episode continues only if the signals agree again THIS frame
         next_episodes: Dict[FrozenSet[int], _Episode] = {}
         alerts: List[AccidentAlert] = []
+        cooldown_blocked: List[List[int]] = []
         for key, rules in candidates:
             if len(rules) < cfg.min_signals:
                 continue  # not enough agreeing signals -> episode (if any) is dropped
@@ -290,10 +294,43 @@ class MultiSignalDetector:
                 cents = [m.last_point.centroid for m in members]
                 centroid = (sum(c[0] for c in cents) / len(cents), sum(c[1] for c in cents) / len(cents))
                 if self._cooldown_blocks(centroid, key, timestamp):
+                    if cfg.inspect:
+                        cooldown_blocked.append(sorted(key))
                     continue
                 self._recent_alerts.append((centroid[0], centroid[1], timestamp, key))
                 alerts.append(self._build_alert(key, ep, members, centroid, frame_index, timestamp))
         self._episodes = next_episodes
+        if cfg.inspect:
+            track_diag = {}
+            for t, tr in active.items():
+                sp = self._speeds(tr)
+                track_diag[str(t)] = {
+                    "class": tr.class_name,
+                    "speed_px": round(sp[-1], 2) if sp else None,
+                    "signals": sorted(per_track.get(t, {}).keys()),
+                }
+            self.last_inspection = {
+                "tracks": track_diag,
+                "overlaps": [
+                    {"pair": sorted(pair), **detail} for pair, detail in sorted(overlaps.items(), key=lambda kv: sorted(kv[0]))
+                ],
+                "candidates": [
+                    {"tracks": sorted(key), "rules": sorted(rules.keys())} for key, rules in candidates
+                ],
+                "episodes": [
+                    {
+                        "tracks": sorted(key),
+                        "count": ep.count,
+                        "required": cfg.persistence_frames,
+                        "alerted": ep.alerted,
+                    }
+                    for key, ep in next_episodes.items()
+                ],
+                "cooldown_blocked": cooldown_blocked,
+                "alerts_emitted": len(alerts),
+            }
+        else:
+            self.last_inspection = None
         return alerts
 
     def _build_alert(self, key, ep, members, centroid, frame_index, timestamp) -> AccidentAlert:
