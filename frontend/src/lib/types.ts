@@ -40,6 +40,13 @@ export interface Incident {
   estimated_speed_kmh?: number | null;
   speed_error_kmh?: number | null;
   speed_note?: string | null;
+  plate_number?: string | null;
+  plate_masked?: string | null;
+  plate_confidence?: number | null;
+  plate_status?: string | null;
+  plate_note?: string | null;
+  plate_detected_at?: string | null;
+  plate_detector_used?: string | null;
 }
 
 export interface CameraCalibration {

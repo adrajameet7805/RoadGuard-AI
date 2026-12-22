@@ -79,6 +79,13 @@ class Incident(Base):
     estimated_speed_kmh = Column(Float, nullable=True)
     speed_error_kmh = Column(Float, nullable=True)
     speed_note = Column(Text, nullable=True)
+    # --- added in migration 0007 (Ph16 ANPR & privacy) ---
+    plate_number = Column(String, nullable=True)
+    plate_confidence = Column(Float, nullable=True)
+    plate_status = Column(String, nullable=True)
+    plate_note = Column(Text, nullable=True)
+    plate_detected_at = Column(DateTime, nullable=True)
+    plate_detector_used = Column(String, nullable=True)
 
     @validates("severity")
     def validate_severity(self, key, value):

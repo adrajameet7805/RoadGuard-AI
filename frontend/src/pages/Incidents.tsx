@@ -66,6 +66,21 @@ export function Incidents() {
     } finally { setBusyId(null); }
   };
 
+  const purgePlate = async (id: string) => {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await api.delete(`/api/incidents/${id}/plate`);
+      toast.push({ tone: "info", title: "Plate purged", description: "Removed license plate data from incident." });
+      setDetailKey((k) => k + 1);
+      void refetch();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not purge plate.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const open = (id: string) => { setActionError(null); setSp(new URLSearchParams([...sp.entries(), ...(sp.has("open") ? [] : [])].filter(([k]) => k !== "open").concat([["open", id]])), { replace: false }); };
   const close = () => { const n = new URLSearchParams(sp); n.delete("open"); setSp(n, { replace: true }); };
 
@@ -132,7 +147,7 @@ export function Incidents() {
 
       <Drawer open={!!openId} onClose={close} title={detail.incident ? `Incident ${detail.incident.id.slice(0, 8)}` : "Incident"}>
         <IncidentDetail incident={detail.incident} history={detail.history} loading={detail.loading} error={detail.error} historyError={detail.historyError}
-          busy={busyId === openId} actionError={actionError} onRetry={detail.retry} onDecide={(s) => openId && decide(openId, s, "drawer")} />
+          busy={busyId === openId} actionError={actionError} onRetry={detail.retry} onDecide={(s) => openId && decide(openId, s, "drawer")} onPurgePlate={openId ? () => void purgePlate(openId) : undefined} />
       </Drawer>
     </div>
   );

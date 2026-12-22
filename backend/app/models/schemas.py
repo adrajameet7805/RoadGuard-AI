@@ -68,6 +68,14 @@ class IncidentOut(BaseModel):
     estimated_speed_kmh: Optional[float] = None
     speed_error_kmh: Optional[float] = None
     speed_note: Optional[str] = None
+    # --- Phase 16 (ANPR & privacy) ---
+    plate_number: Optional[str] = None
+    plate_masked: Optional[str] = None
+    plate_confidence: Optional[float] = None
+    plate_status: Optional[str] = None
+    plate_note: Optional[str] = None
+    plate_detected_at: Optional[dt.datetime] = None
+    plate_detector_used: Optional[str] = None
     snapshot_url: Optional[str] = None        # safe URL, instead of a server file path
     clip_url: Optional[str] = None
 
@@ -87,6 +95,9 @@ class IncidentOut(BaseModel):
         data["signals"] = json.loads(raw_signals) if raw_signals else None
         data["is_sample"] = bool(data.get("is_sample"))
         data["is_near_miss"] = bool(data.get("is_near_miss"))
+        if data.get("plate_number"):
+            s = str(data["plate_number"]).strip()
+            data["plate_masked"] = (f"{s[:4]}****{s[-2:]}" if len(s) >= 6 else "****")
         if data.get("snapshot_path"):
             data["snapshot_url"] = f"/media/snapshots/{Path(data['snapshot_path']).name}"
         if data.get("clip_path"):

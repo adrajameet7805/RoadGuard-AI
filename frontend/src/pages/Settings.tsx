@@ -43,6 +43,8 @@ export function Settings() {
   const [discordStatus, setDiscordStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [discordEnv, setDiscordEnv] = useState<{ configured: boolean; masked_webhook: string | null } | null>(null);
   const [secondaryHealth, setSecondaryHealth] = useState<{ loaded: boolean; path?: string; error?: string | null } | null>(null);
+  const [purgingPlates, setPurgingPlates] = useState(false);
+  const [purgeStatus, setPurgeStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
@@ -155,6 +157,18 @@ export function Settings() {
     if (typeof draft.dual_detector_weight === "number") {
       payload.dual_detector_weight = Number(draft.dual_detector_weight);
     }
+    if (typeof draft.anpr_enabled === "boolean") {
+      payload.anpr_enabled = draft.anpr_enabled;
+    }
+    if (typeof draft.anpr_confidence_threshold === "number") {
+      payload.anpr_confidence_threshold = Number(draft.anpr_confidence_threshold);
+    }
+    if (typeof draft.anpr_retention_days === "number") {
+      payload.anpr_retention_days = Number(draft.anpr_retention_days);
+    }
+    if (typeof draft.anpr_include_in_alerts === "boolean") {
+      payload.anpr_include_in_alerts = draft.anpr_include_in_alerts;
+    }
     if (clearToken) {
       payload.telegram_bot_token = "";
     } else if (tokenInput.trim()) {
@@ -204,6 +218,19 @@ export function Settings() {
       setDiscordStatus({ ok: false, text: extractErrorMessage(err, "Could not send Discord test alert") });
     } finally {
       setTestingDiscord(false);
+    }
+  };
+
+  const purgeAllPlates = async () => {
+    setPurgingPlates(true);
+    setPurgeStatus(null);
+    try {
+      const res = await api.post<{ ok: boolean; purged_count: number }>("/api/anpr/purge", {});
+      setPurgeStatus({ ok: true, text: `Purged stored plate data from ${res.purged_count} incident(s).` });
+    } catch (err) {
+      setPurgeStatus({ ok: false, text: extractErrorMessage(err, "Could not purge plate records") });
+    } finally {
+      setPurgingPlates(false);
     }
   };
 
@@ -553,6 +580,58 @@ export function Settings() {
                   ? `Not available — falling back to single YOLOv8n + rules (${secondaryHealth.error ?? "file missing"}).`
                   : "Checking server status..."}
               </p>
+            </div>
+          </Card>
+        )}
+
+        {flags.anpr_privacy?.enabled && (
+          <Card>
+            <CardHeader>
+              <CardTitle>ANPR &amp; privacy controls</CardTitle>
+            </CardHeader>
+            <div className="flex flex-col gap-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={Boolean(draft.anpr_enabled)}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, anpr_enabled: e.target.checked } : d))}
+                />
+                <span>Enable local ANPR on confirmed accidents only</span>
+              </label>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {numField("anpr_confidence_threshold", 0.05)}
+                {numField("anpr_retention_days", 1)}
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-fg">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={Boolean(draft.anpr_include_in_alerts)}
+                  onChange={(e) => setDraft((d) => (d ? { ...d, anpr_include_in_alerts: e.target.checked } : d))}
+                />
+                <span>Include plate in alert messages (off by default)</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={purgingPlates}
+                  onClick={() => void purgeAllPlates()}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  {purgingPlates ? "Purging..." : "Purge all stored plates"}
+                </Button>
+                {purgeStatus && (
+                  <p role="status" className={`text-sm ${purgeStatus.ok ? "text-success-text" : "text-danger-text"}`}>
+                    {purgeStatus.text}
+                  </p>
+                )}
+              </div>
             </div>
           </Card>
         )}

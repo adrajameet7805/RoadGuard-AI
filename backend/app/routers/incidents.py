@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.db import crud, history
+from app.detection import anpr
 from app.models.schemas import utc_iso, IncidentOut, IncidentListOut, IncidentMapOut, IncidentStatusUpdate
 from app.utils.export import incidents_to_csv, incidents_to_pdf
 
@@ -147,7 +148,18 @@ def update_status(incident_id: str, payload: IncidentStatusUpdate, db: Session =
         raise HTTPException(409, "Near-miss events cannot be marked as confirmed accidents.")
     # change_status also writes the audit trail (action_history)
     incident = history.change_status(db, incident_id, payload.status, actor="operator", note=payload.note)
+    if payload.status == "confirmed" and not existing.is_near_miss:
+        anpr.process_confirmed_incident(db, incident_id)
+        db.refresh(incident)
     return IncidentOut.from_orm_decoded(incident)
+
+
+@router.delete("/{incident_id}/plate", response_model=IncidentOut)
+def purge_incident_plate_endpoint(incident_id: str, db: Session = Depends(get_db)):
+    updated = anpr.purge_incident_plate(db, incident_id, actor="operator")
+    if not updated:
+        raise HTTPException(404, "Incident not found")
+    return IncidentOut.from_orm_decoded(updated)
 
 
 @router.post("/{incident_id}/expire", response_model=IncidentOut)

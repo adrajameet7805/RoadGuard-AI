@@ -33,6 +33,10 @@ export interface ConfigValues {
   discord_enabled?: boolean;
   dual_detector_enabled?: boolean;
   dual_detector_weight?: number;
+  anpr_enabled?: boolean;
+  anpr_confidence_threshold?: number;
+  anpr_retention_days?: number;
+  anpr_include_in_alerts?: boolean;
 }
 
 export interface ConfigResponse {

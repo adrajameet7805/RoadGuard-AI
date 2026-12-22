@@ -159,6 +159,8 @@ class AlertSink:
             event_payload["estimated_speed_kmh"] = alert.estimated_speed_kmh
             event_payload["speed_error_kmh"] = getattr(alert, "speed_error_kmh", None)
             event_payload["speed_note"] = getattr(alert, "speed_note", None)
+        # Privacy guarantee (Ph16b): ANPR never runs at detection time and plate numbers
+        # are excluded from live/external alert payloads by default.
         self.on_event(event_payload)
 
         # Near-misses NEVER fire external alerts (no Telegram, no Discord).

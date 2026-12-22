@@ -145,6 +145,9 @@ def build_report_preview(
         if not row:
             raise HTTPException(404, f"Incident '{inc_id}' was not found.")
         inc_out = IncidentOut.from_orm_decoded(row).model_dump(mode="json")
+        # Privacy: reports never expose unmasked license plates.
+        if inc_out.get("plate_number"):
+            inc_out["plate_number"] = inc_out.get("plate_masked") or "****"
         actions = [
             {
                 "id": a.id,
@@ -203,7 +206,13 @@ def build_report_preview(
             "data_source": data_source,
             "generated_at": generated_at,
             "summary": summary,
-            "items": [IncidentOut.from_orm_decoded(r).model_dump(mode="json") for r in rows],
+            "items": [
+                {
+                    **IncidentOut.from_orm_decoded(r).model_dump(mode="json"),
+                    "plate_number": IncidentOut.from_orm_decoded(r).plate_masked,
+                }
+                for r in rows
+            ],
         }
 
     # analytics_summary
@@ -249,7 +258,7 @@ def render_csv_bytes(preview: Dict[str, Any]) -> bytes:
         w.writerow([
             "id", "created_at_utc", "severity", "rule_score", "status", "is_sample",
             "short_label", "triggered_rules", "class_names",
-            "location_label", "location_lat", "location_lng", "video_source",
+            "location_label", "location_lat", "location_lng", "video_source", "plate_masked",
         ])
         for item in preview["items"]:
             w.writerow([
@@ -266,6 +275,7 @@ def render_csv_bytes(preview: Dict[str, Any]) -> bytes:
                 item["location_lat"] if item.get("location_lat") is not None else "",
                 item["location_lng"] if item.get("location_lng") is not None else "",
                 item.get("video_source") or "",
+                item.get("plate_masked") or "Not available",
             ])
     elif rt == "single_incident":
         inc = preview["incident"]
@@ -283,6 +293,7 @@ def render_csv_bytes(preview: Dict[str, Any]) -> bytes:
         w.writerow(["location_label", inc.get("location_label") or "Not recorded"])
         w.writerow(["coordinates", f"{inc['location_lat']}, {inc['location_lng']}" if inc.get("location_lat") is not None else "Not recorded"])
         w.writerow(["video_source", inc.get("video_source") or ""])
+        w.writerow(["plate_masked", inc.get("plate_masked") or "Not available"])
         w.writerow([])
         w.writerow(["action_id", "created_at_utc", "action", "from_status", "to_status", "actor", "note"])
         for a in preview["history"]:
@@ -403,6 +414,7 @@ def render_pdf_bytes(preview: Dict[str, Any]) -> bytes:
             ["Video source", inc.get("video_source") or "Not available"],
             ["Triggered rules", ", ".join(inc.get("triggered_rules") or []) or "None"],
             ["Vehicle classes", ", ".join(inc.get("class_names") or []) or "Not recorded"],
+            ["Vehicle plate (masked)", inc.get("plate_masked") or "Not available"],
         ]
         el.append(_styled_table(details))
         el.append(Spacer(1, 8))

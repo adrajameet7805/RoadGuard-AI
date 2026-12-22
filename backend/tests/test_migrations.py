@@ -46,7 +46,7 @@ def make_legacy_db(path):
 def test_fresh_database_gets_every_table(tmp_path):
     path = tmp_path / "fresh.db"
     applied = run_migrations(path)
-    assert applied == ["0001", "0002", "0003", "0004", "0005", "0006"]
+    assert applied == ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]
     assert {"incidents", "app_settings", "cameras", "uploads", "reports",
             "settings", "action_history", "schema_migrations"} <= tables(path)
 
@@ -55,6 +55,10 @@ def test_rollback_0004_drops_columns_and_reapplies(tmp_path):
     from app.db.migrate import rollback_migration
     path = tmp_path / "rb.db"
     run_migrations(path)
+    assert {"plate_number", "plate_status", "plate_detected_at"} <= set(columns(path, "incidents"))
+    assert rollback_migration(path, "0007") is True
+    assert "plate_number" not in set(columns(path, "incidents"))
+    assert run_migrations(path) == ["0007"]
     assert {"estimated_speed_kmh", "speed_error_kmh", "speed_note"} <= set(columns(path, "incidents"))
     assert "calibration_json" in set(columns(path, "cameras"))
     assert rollback_migration(path, "0006") is True

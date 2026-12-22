@@ -134,6 +134,26 @@ SPECS: Dict[str, Dict[str, Any]] = {
         label="Fine-tuned model weight",
         help="Blend weight (0.1–0.9) given to the secondary fine-tuned accident model vs rule score.",
     ),
+    "anpr_enabled": dict(
+        default=False, type="bool",
+        label="Enable ANPR on confirmed accidents",
+        help="Run local license-plate OCR only after a human confirms a real accident (requires ROADGUARD_FLAG_ANPR_PRIVACY).",
+    ),
+    "anpr_confidence_threshold": dict(
+        default=0.60, type="float", min=0.1, max=0.99,
+        label="ANPR OCR confidence threshold",
+        help="Minimum OCR confidence (0.10–0.99) required before accepting a detected Indian plate.",
+    ),
+    "anpr_retention_days": dict(
+        default=30, type="int", min=1, max=365,
+        label="Plate retention period (days)",
+        help="Stored plate numbers older than this many days are automatically purged on startup or cleanup.",
+    ),
+    "anpr_include_in_alerts": dict(
+        default=False, type="bool",
+        label="Include plate in alert messages",
+        help="Off by default for privacy: plate numbers are never included in Telegram or Discord alerts unless explicitly enabled.",
+    ),
 }
 
 

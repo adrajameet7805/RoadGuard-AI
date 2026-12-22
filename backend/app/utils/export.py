@@ -14,6 +14,8 @@ from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
 
+from app.detection.anpr import mask_plate
+
 
 def incidents_to_csv(incidents) -> bytes:
     buffer = io.StringIO()
@@ -21,7 +23,7 @@ def incidents_to_csv(incidents) -> bytes:
     writer.writerow([
         "id", "created_at", "severity", "confidence", "status",
         "triggered_rules", "location_label", "location_lat", "location_lng",
-        "video_source",
+        "video_source", "plate_masked",
     ])
     for inc in incidents:
         writer.writerow([
@@ -35,6 +37,7 @@ def incidents_to_csv(incidents) -> bytes:
             inc.location_lat or "",
             inc.location_lng or "",
             inc.video_source or "",
+            mask_plate(getattr(inc, "plate_number", None)) or "Not available",
         ])
     return buffer.getvalue().encode("utf-8")
 
@@ -58,7 +61,7 @@ def incidents_to_pdf(incidents, summary: dict = None) -> bytes:
         ))
         elements.append(Spacer(1, 12))
 
-    table_data = [["ID", "Date", "Severity", "Confidence", "Status", "Location"]]
+    table_data = [["ID", "Date", "Severity", "Confidence", "Status", "Location", "Plate (masked)"]]
     for inc in incidents:
         table_data.append([
             inc.id,
@@ -66,7 +69,8 @@ def incidents_to_pdf(incidents, summary: dict = None) -> bytes:
             inc.severity,
             f"{inc.confidence:.0f}%",
             inc.status,
-            (inc.location_label or "—")[:28],
+            (inc.location_label or "—")[:24],
+            mask_plate(getattr(inc, "plate_number", None)) or "Not available",
         ])
 
     table = Table(table_data, repeatRows=1)
