@@ -1,81 +1,285 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AlertTriangle,
+  Database,
+  GitBranch,
+  Keyboard,
+  LayoutDashboard,
+  Radio,
+  ScanSearch,
+  Video,
+} from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Video, ScanSearch, GitBranch, Database, Radio, LayoutDashboard } from "lucide-react";
+import { api } from "@/lib/api";
+import { SHORTCUTS } from "@/lib/shortcuts";
 
-const pipeline = [
-  { icon: Video, title: "Video input", desc: "Upload or webcam, frame-by-frame" },
-  { icon: ScanSearch, title: "YOLOv8 detection", desc: "Car, bike, truck, bus, pedestrian" },
-  { icon: GitBranch, title: "Centroid + IoU tracking", desc: "Per-object trajectory history" },
-  { icon: Radio, title: "Rule-based inference", desc: "IoU spike, speed drop, direction change" },
-  { icon: Database, title: "FastAPI + SQLite", desc: "Incident persisted with evidence" },
-  { icon: LayoutDashboard, title: "React dashboard", desc: "Review, confirm, analyze" },
+const PIPELINE = [
+  { icon: Video, title: "1. Video input", desc: "Uploaded clip, webcam stream, or labelled simulated demo" },
+  { icon: ScanSearch, title: "2. YOLOv8n detection", desc: "Finds cars, motorcycles, buses, trucks, bicycles, pedestrians" },
+  { icon: GitBranch, title: "3. Centroid + IoU tracking", desc: "Assigns track IDs and keeps rolling position, speed, heading" },
+  { icon: Radio, title: "4. Multi-signal rules", desc: "4 named rules + persistence N frames + place/track cooldown" },
+  { icon: Database, title: "5. FastAPI + SQLite", desc: "Saves incident, plain explanation, snapshot, and ~10s H.264 clip" },
+  { icon: LayoutDashboard, title: "6. Human review", desc: "Operator confirms or marks false alarm; expiry -> Unverified" },
+];
+
+const RULES = [
+  {
+    name: "collision_overlap",
+    label: "Sudden overlap onset",
+    weight: 45,
+    threshold: "IoU >= 0.15 after recent separation (< 60% of threshold)",
+  },
+  {
+    name: "sudden_speed_drop",
+    label: "Sudden speed drop",
+    weight: 25,
+    threshold: "Speed falls < 35% of recent baseline (min baseline >= 6 px/frame)",
+  },
+  {
+    name: "stopped_after_high_speed",
+    label: "Stopped after high speed",
+    weight: 25,
+    threshold: "Speed <= 5 px/frame shortly after >= 10 px/frame",
+  },
+  {
+    name: "abrupt_direction_change",
+    label: "Abrupt direction change",
+    weight: 15,
+    threshold: "Heading shifts >= 55 degrees between tracking steps",
+  },
+];
+
+const LIMITATIONS = [
+  "Night and low-light footage: headlights, glare, and dark silhouettes degrade bounding-box stability and tracking.",
+  "Rain, fog, and lens water: weather noise causes missed detections and flickering box boundaries.",
+  "Heavy occlusion: vehicles hiding behind trucks or bridges can split tracks or create false IoU overlap.",
+  "Camera angle and perspective: steep side or overhead angles distort pixel speeds compared to flat road views.",
+  "Low resolution or low frame rate: very short impacts can happen between sampled frames when resolution or FPS drops.",
+  "Rule-based false positives: hard emergency braking, reversing, or sharp legal turns can trigger rules—which is why human review is mandatory and expired alerts become Unverified, never auto-confirmed.",
+];
+
+const FAQS = [
+  {
+    q: "Is the 0–100 confidence score a statistical probability?",
+    a: "No. It is a deterministic weighted sum of the four named rules (clamped to 100), not a trained classifier probability. Severity maps from that score: Low (0–44), Medium (45–74), High (75–100).",
+  },
+  {
+    q: "Why does RoadGuard AI require at least 2 agreeing signals and persistence N?",
+    a: "A single noisy frame (e.g. one tracking jump or legal brake) should not page an operator. Requiring >= 2 signals across N consecutive analysed frames (default 8) and applying a 15-second cooldown cuts repetitive false alarms.",
+  },
+  {
+    q: "Why does Detection Accuracy show 'Not available' on a fresh install?",
+    a: "Precision, recall, and F1 cannot be measured from ordinary unlabelled uploads. They appear only after running backend/evaluate.py against a labelled dataset of accident and normal clips.",
+  },
+  {
+    q: "Where is my video and Telegram token stored?",
+    a: "Everything runs locally on your machine using SQLite and local disk storage. Your Telegram bot token is stored only in the local database and is never returned to the browser.",
+  },
 ];
 
 export function About() {
+  const [formats, setFormats] = useState<string[]>([".mp4", ".avi", ".mov", ".mkv"]);
+  const [maxMb, setMaxMb] = useState<number>(500);
+  const [frameSkip, setFrameSkip] = useState<number>(2);
+  const [resizeWidth, setResizeWidth] = useState<number>(640);
+  const [configLoaded, setConfigLoaded] = useState(false);
+
+  useEffect(() => {
+    api
+      .get<{
+        values: {
+          allowed_extensions?: string[];
+          max_upload_mb?: number;
+          process_every_nth_frame?: number;
+          resize_width?: number;
+        };
+      }>("/api/config")
+      .then((res) => {
+        if (Array.isArray(res.values.allowed_extensions)) setFormats(res.values.allowed_extensions);
+        if (typeof res.values.max_upload_mb === "number") setMaxMb(res.values.max_upload_mb);
+        if (typeof res.values.process_every_nth_frame === "number") setFrameSkip(res.values.process_every_nth_frame);
+        if (typeof res.values.resize_width === "number") setResizeWidth(res.values.resize_width);
+        setConfigLoaded(true);
+      })
+      .catch(() => setConfigLoaded(false));
+  }, []);
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold">About this project</h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          RoadGuard AI — an explainable, 100% open-source road accident detection system.
+        <h1 className="text-xl font-semibold">Help &amp; Documentation</h1>
+        <p className="mt-1 text-sm text-fg-2">
+          How RoadGuard AI detects accidents, its rules and thresholds, honest limitations, supported formats, and keyboard shortcuts.
         </p>
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Architecture</CardTitle></CardHeader>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {pipeline.map((step, i) => (
-            <div key={step.title} className="rounded-md border border-ink-border bg-ink-700 p-3">
-              <div className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-full bg-ink-600 text-xs text-text-secondary">
-                  {i + 1}
-                </span>
-                <step.icon className="size-4 text-primary-text" />
-              </div>
-              <p className="mt-2 text-sm font-medium text-text-primary">{step.title}</p>
-              <p className="text-xs text-text-muted">{step.desc}</p>
+        <CardHeader>
+          <CardTitle>Architecture &amp; pipeline</CardTitle>
+        </CardHeader>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PIPELINE.map((step) => (
+            <div key={step.title} className="rounded-md border border-line bg-elevated p-3">
+              <step.icon className="size-4 text-primary-text" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium text-fg">{step.title}</p>
+              <p className="mt-0.5 text-xs text-fg-2">{step.desc}</p>
             </div>
           ))}
         </div>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Methodology</CardTitle></CardHeader>
-        <div className="flex flex-col gap-3 text-sm text-text-secondary">
+        <CardHeader>
+          <CardTitle>How detection works (rules &amp; thresholds)</CardTitle>
+        </CardHeader>
+        <div className="flex flex-col gap-4 text-sm text-fg-2">
           <p>
-            Vehicles and pedestrians are detected per-frame with a pretrained YOLOv8n model (COCO
-            classes, no training data required). A custom centroid + IoU tracker assigns a stable
-            ID to each object and records a short rolling history of its position, speed, and heading.
+            Pretrained YOLOv8n detects road-relevant COCO classes (<code className="text-fg">car</code>,{" "}
+            <code className="text-fg">motorcycle</code>, <code className="text-fg">bus</code>,{" "}
+            <code className="text-fg">truck</code>, <code className="text-fg">bicycle</code>,{" "}
+            <code className="text-fg">person</code>). A custom centroid + IoU tracker follows each object and normalises speed to a 640px reference frame width.
           </p>
-          <p>
-            An accident is inferred, not classified: four independent, named rules each contribute
-            weighted points to a 0–100 confidence score — a sudden bounding-box overlap spike between
-            two different tracks, a sudden speed drop, an abrupt heading change, and stopping after
-            sustained high speed. This keeps every decision traceable back to specific frame data,
-            which matters both for a viva and for genuinely reducing false positives over time.
-          </p>
-          <p>
-            Every detection still passes through a human-in-the-loop confirm/false-alarm step before
-            being treated as a confirmed incident — the system flags, a person decides.
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-line text-muted">
+                <tr>
+                  <th className="py-2 pr-3">Rule</th>
+                  <th className="py-2 pr-3">Weight</th>
+                  <th className="py-2">Default trigger condition (at sensitivity 1.0x)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {RULES.map((r) => (
+                  <tr key={r.name}>
+                    <td className="py-2 pr-3">
+                      <span className="font-medium text-fg">{r.label}</span>{" "}
+                      <code className="text-[11px] text-muted">({r.name})</code>
+                    </td>
+                    <td className="numeric py-2 pr-3 font-semibold text-fg">{r.weight}</td>
+                    <td className="py-2 text-fg-2">{r.threshold}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-text">
+            <strong>Score note:</strong> The 0–100 score is a deterministic weighted rule score, <strong>NOT a probability</strong>. By default, at least 2 signals must agree for 8 consecutive analysed frames, with a 15-second cooldown per location/track group.
           </p>
         </div>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Known limitations</CardTitle></CardHeader>
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-text-secondary">
-          <li>Rule-based detection can false-positive on hard braking, sharp legal turns, or heavy occlusion.</li>
-          <li>Tracking quality depends on camera angle and frame rate; very low-FPS or low-light footage degrades accuracy.</li>
-          <li>Accuracy/precision/recall figures (Analytics page) come from a controlled, hand-labeled evaluation set — not live, unverified traffic.</li>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 text-warning-text" aria-hidden="true" />
+            <CardTitle>Known limitations</CardTitle>
+          </div>
+        </CardHeader>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-fg-2">
+          {LIMITATIONS.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
         </ul>
       </Card>
 
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Supported formats &amp; limits</CardTitle>
+            <Link to="/settings" className="text-xs text-primary-text hover:underline">
+              Adjust in Settings
+            </Link>
+          </CardHeader>
+          <dl className="grid gap-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted">Allowed video formats</dt>
+              <dd className="mt-1 flex flex-wrap gap-1.5">
+                {formats.map((f) => (
+                  <span key={f} className="rounded bg-elevated px-2 py-0.5 font-mono text-xs text-fg">
+                    {f}
+                  </span>
+                ))}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Maximum upload size</dt>
+              <dd className="numeric text-fg">{maxMb} MB</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Default CPU sampling</dt>
+              <dd className="text-fg">Every {frameSkip} frame(s) at {resizeWidth}px width</dd>
+            </div>
+          </dl>
+          {!configLoaded && (
+            <p className="mt-3 text-xs text-muted">
+              Showing default specs (connect the backend to read live Settings overrides).
+            </p>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Keyboard className="size-4 text-primary-text" aria-hidden="true" />
+              <CardTitle>Keyboard shortcuts</CardTitle>
+            </div>
+          </CardHeader>
+          <ul className="divide-y divide-line text-xs">
+            {SHORTCUTS.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-1.5">
+                <span className="text-fg-2">{s.description}</span>
+                <kbd className="shrink-0 rounded border border-line-strong bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg">
+                  {s.keys}
+                </kbd>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
       <Card>
-        <CardHeader><CardTitle>Tech stack</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Methodology &amp; tech stack</CardTitle>
+        </CardHeader>
+        <p className="mb-4 text-sm text-fg-2">
+          RoadGuard AI runs 100% locally on a laptop CPU with no paid APIs or cloud dependencies. Every incident preserves its snapshot, ~10s H.264 clip, triggered rules, and full operator action history.
+        </p>
         <div className="flex flex-wrap gap-2">
-          {["Python", "FastAPI", "SQLite", "OpenCV", "Ultralytics YOLOv8", "React", "Vite", "Tailwind CSS", "Leaflet", "Recharts"].map((t) => (
-            <span key={t} className="rounded-full border border-ink-border bg-ink-700 px-3 py-1 text-xs text-text-secondary">
+          {[
+            "Python",
+            "FastAPI",
+            "SQLite",
+            "OpenCV",
+            "Ultralytics YOLOv8n",
+            "ReportLab",
+            "React",
+            "TypeScript",
+            "Vite",
+            "Tailwind CSS",
+            "Leaflet",
+            "Recharts",
+            "Telegram Bot API",
+          ].map((t) => (
+            <span key={t} className="rounded-full border border-line bg-elevated px-3 py-1 text-xs text-fg-2">
               {t}
             </span>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Frequently asked questions</CardTitle>
+        </CardHeader>
+        <div className="flex flex-col gap-2">
+          {FAQS.map((item) => (
+            <details key={item.q} className="rounded-sm border border-line bg-elevated/50 p-3">
+              <summary className="cursor-pointer text-sm font-medium text-fg">{item.q}</summary>
+              <p className="mt-2 text-sm text-fg-2">{item.a}</p>
+            </details>
           ))}
         </div>
       </Card>

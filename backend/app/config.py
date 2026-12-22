@@ -28,9 +28,10 @@ UPLOADS_DIR = DATA_DIR / "uploads"
 SNAPSHOTS_DIR = DATA_DIR / "snapshots"
 CLIPS_DIR = DATA_DIR / "clips"
 TRACKS_DIR = DATA_DIR / "tracks"      # per-video box timeline (JSON lines), used to sync boxes to playback
+REPORTS_DIR = DATA_DIR / "reports"    # generated PDF/CSV reports
 DB_PATH = Path(os.getenv("ROADGUARD_DB_PATH", str(BASE_DIR / "backend" / "roadguard.db")))
 
-for d in (SAMPLE_VIDEOS_DIR, UPLOADS_DIR, SNAPSHOTS_DIR, CLIPS_DIR, TRACKS_DIR):
+for d in (SAMPLE_VIDEOS_DIR, UPLOADS_DIR, SNAPSHOTS_DIR, CLIPS_DIR, TRACKS_DIR, REPORTS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------

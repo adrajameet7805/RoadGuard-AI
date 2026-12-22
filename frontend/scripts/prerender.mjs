@@ -15,7 +15,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
@@ -31,7 +31,7 @@ if (!existsSync(ssrEntryPath)) {
   process.exit(1);
 }
 
-const { render } = await import(ssrEntryPath);
+const { render } = await import(pathToFileURL(ssrEntryPath).href);
 
 const appHtml = render("/");
 

@@ -9,6 +9,7 @@ Disallow: /live
 Disallow: /map
 Disallow: /incidents
 Disallow: /analytics
+Disallow: /reports
 Disallow: /upload
 Disallow: /settings
 

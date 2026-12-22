@@ -16,7 +16,7 @@ from app.db.database import init_db
 from app.jobs import job_manager
 from app.middleware import UploadSizeLimitMiddleware
 from app.routers import upload, incidents, analytics, settings, ws
-from app.routers import uploads, cameras, config_api, telegram_api, system, ws_jobs, demo, overview
+from app.routers import uploads, cameras, config_api, telegram_api, system, ws_jobs, demo, overview, reports
 from app.services import analysis_service
 
 app = FastAPI(
@@ -56,6 +56,8 @@ app.include_router(ws_jobs.router)
 # --- Phase 4 ---
 app.include_router(demo.router)
 app.include_router(overview.router)
+# --- Phase 7 ---
+app.include_router(reports.router)
 
 
 @app.on_event("startup")

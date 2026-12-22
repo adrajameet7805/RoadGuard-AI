@@ -1,11 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Video, MapPinned, ListChecks, BarChart3, UploadCloud, Settings, LifeBuoy } from "lucide-react";
+import { LayoutDashboard, Video, MapPinned, ListChecks, BarChart3, FileSpreadsheet, UploadCloud, Settings, LifeBuoy } from "lucide-react";
 
 /**
  * nav.ts — the ONE list of pages. The sidebar, mobile drawer, breadcrumbs,
  * search palette and "g then key" shortcuts are all generated from it, so they
- * can never disagree. (Reports is added in Phase 7 when its page exists:
- * no link ever points at a page that is not there.)
+ * can never disagree.
  */
 export type NavGroup = "Monitor" | "Manage" | "System";
 
@@ -25,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/upload", label: "Upload & Analyze", icon: UploadCloud, group: "Manage", key: "u", keywords: ["video", "file", "analyse", "analyze"] },
   { to: "/incidents", label: "Incidents", icon: ListChecks, group: "Manage", key: "i", keywords: ["accidents", "alerts", "review"] },
   { to: "/analytics", label: "Analytics", icon: BarChart3, group: "Manage", key: "a", keywords: ["charts", "precision", "recall", "trends"] },
+  { to: "/reports", label: "Reports", icon: FileSpreadsheet, group: "Manage", key: "r", keywords: ["pdf", "csv", "export", "summary", "history"] },
   { to: "/settings", label: "Settings", icon: Settings, group: "System", key: "s", keywords: ["threshold", "telegram", "cameras", "theme"] },
   { to: "/about", label: "Help & Documentation", icon: LifeBuoy, group: "System", key: "h", keywords: ["help", "docs", "faq", "about", "limitations"] },
 ];

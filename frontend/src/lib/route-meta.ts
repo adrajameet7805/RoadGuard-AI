@@ -53,6 +53,11 @@ export const routeMeta: Record<string, RouteMeta> = {
     title: "Analytics — RoadGuard AI",
     description: "Peak accident hours, hotspot locations, and detection accuracy metrics.",
   },
+  "/reports": {
+    path: "/reports",
+    title: "Reports — RoadGuard AI",
+    description: "Preview and export PDF/CSV incident and analytics reports from verified database records.",
+  },
   "/upload": {
     path: "/upload",
     title: "Upload & Analyze — RoadGuard AI",

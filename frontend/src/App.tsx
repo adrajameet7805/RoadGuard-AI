@@ -17,6 +17,7 @@ const LiveMonitoring = lazy(() => import("@/pages/LiveMonitoring").then((m) => (
 const IncidentMap = lazy(() => import("@/pages/IncidentMap").then((m) => ({ default: m.IncidentMap })));
 const Incidents = lazy(() => import("@/pages/Incidents").then((m) => ({ default: m.Incidents })));
 const Analytics = lazy(() => import("@/pages/Analytics").then((m) => ({ default: m.Analytics })));
+const Reports = lazy(() => import("@/pages/Reports").then((m) => ({ default: m.Reports })));
 const Upload = lazy(() => import("@/pages/Upload").then((m) => ({ default: m.Upload })));
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
 const About = lazy(() => import("@/pages/About").then((m) => ({ default: m.About })));
@@ -54,6 +55,10 @@ export function App() {
           <Route
             path="/analytics"
             element={<Suspense fallback={<RouteLoadingFallback />}><Analytics /></Suspense>}
+          />
+          <Route
+            path="/reports"
+            element={<Suspense fallback={<RouteLoadingFallback />}><Reports /></Suspense>}
           />
           <Route
             path="/upload"

@@ -44,7 +44,7 @@ export function Landing() {
             <a href="#how-it-works" className="hover:text-text-primary">How it works</a>
             <a href="#features" className="hover:text-text-primary">Features</a>
             <a href="#faq" className="hover:text-text-primary">FAQ</a>
-            <Link to="/about" className="hover:text-text-primary">Project report</Link>
+            <Link to="/about" className="hover:text-text-primary">Help &amp; Docs</Link>
           </nav>
           <Link
             to="/upload"
@@ -92,13 +92,18 @@ export function Landing() {
               <p className="numeric text-2xl font-semibold text-text-primary">
                 {summary.average_confidence == null ? "Not available" : `${Math.round(summary.average_confidence)}%`}
               </p>
-              <p className="text-xs text-text-secondary">Average confidence</p>
+              <p className="text-xs text-text-secondary">Avg. rule score</p>
             </div>
             <div>
               <p className="numeric text-2xl font-semibold text-text-primary">{summary.active_sources}</p>
               <p className="text-xs text-text-secondary">Sources analyzed</p>
             </div>
           </div>
+          {(summary.sample_incidents ?? 0) > 0 && (
+            <p className="border-t border-ink-border px-6 py-2 text-center text-xs text-warning-text">
+              Includes {summary.sample_incidents} Sample data incident(s) from simulated demos.
+            </p>
+          )}
         </section>
 
         {/* PROBLEM STATEMENT */}
@@ -191,7 +196,7 @@ export function Landing() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-xs text-text-muted sm:flex-row">
           <span>RoadGuard AI — a final-year project, built with 100% free and open-source tools.</span>
           <div className="flex gap-4">
-            <Link to="/about" className="hover:text-text-secondary">Project report</Link>
+            <Link to="/about" className="hover:text-text-secondary">Help &amp; Docs</Link>
             <Link to="/dashboard" className="hover:text-text-secondary">Dashboard</Link>
           </div>
         </div>

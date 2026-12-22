@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && rm -rf dist-ssr",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && node -e \"import('node:fs').then(fs=>fs.rmSync('dist-ssr',{recursive:true,force:true}))\"",
     "build:client-only": "vite build",
     "preview": "vite preview",
     "lint": "eslint src --ext .ts,.tsx",
