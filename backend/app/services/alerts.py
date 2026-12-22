@@ -123,6 +123,9 @@ class AlertSink:
                 rule_confidence=getattr(alert, "rule_confidence", None),
                 model_confidence=getattr(alert, "model_confidence", None),
                 detector_mode=getattr(alert, "detector_mode", None),
+                estimated_speed_kmh=getattr(alert, "estimated_speed_kmh", None),
+                speed_error_kmh=getattr(alert, "speed_error_kmh", None),
+                speed_note=getattr(alert, "speed_note", None),
             )
             history.record_action(
                 db,
@@ -152,6 +155,10 @@ class AlertSink:
             event_payload["detector_mode"] = alert.detector_mode
             event_payload["rule_confidence"] = getattr(alert, "rule_confidence", None)
             event_payload["model_confidence"] = getattr(alert, "model_confidence", None)
+        if getattr(alert, "estimated_speed_kmh", None) is not None:
+            event_payload["estimated_speed_kmh"] = alert.estimated_speed_kmh
+            event_payload["speed_error_kmh"] = getattr(alert, "speed_error_kmh", None)
+            event_payload["speed_note"] = getattr(alert, "speed_note", None)
         self.on_event(event_payload)
 
         # Near-misses NEVER fire external alerts (no Telegram, no Discord).

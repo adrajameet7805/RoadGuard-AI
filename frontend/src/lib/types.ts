@@ -37,6 +37,18 @@ export interface Incident {
   rule_confidence?: number | null;
   model_confidence?: number | null;
   detector_mode?: string | null;
+  estimated_speed_kmh?: number | null;
+  speed_error_kmh?: number | null;
+  speed_note?: string | null;
+}
+
+export interface CameraCalibration {
+  mode: "two_point" | "homography";
+  points: [number, number][];
+  distance_m?: number;
+  width_m?: number;
+  length_m?: number;
+  reference_width_px?: number;
 }
 
 export interface Camera {
@@ -47,6 +59,8 @@ export interface Camera {
   source_type: "webcam" | "uploaded_video" | "simulated_demo";
   notes: string | null;
   is_sample: boolean;
+  calibrated?: boolean;
+  calibration?: CameraCalibration | null;
 }
 
 export interface IncidentListResponse {

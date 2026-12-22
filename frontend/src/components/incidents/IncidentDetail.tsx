@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SampleBadge, SourceBadge } from "@/components/live/SourceBadge";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { RULE_LABELS, fromIncident } from "@/lib/alerts";
 import { formatClock } from "@/lib/live";
 import { parseServerDate } from "@/lib/time";
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function IncidentDetail({ incident, history, loading, error, historyError, busy, actionError, onRetry, onDecide }: Props) {
+  const { flags } = useFeatureFlags();
   const [snapFailed, setSnapFailed] = useState(false);
   const [clipFailed, setClipFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -121,6 +123,23 @@ export function IncidentDetail({ incident, history, loading, error, historyError
           <div><dt className="text-xs text-muted">Detected</dt><dd>{when ? when.toLocaleString([], { dateStyle: "medium", timeStyle: "medium" }) : "Not available"}</dd></div>
           <div><dt className="text-xs text-muted">In the video</dt><dd className="numeric">{a.onsetSeconds == null ? "Not available" : formatClock(a.onsetSeconds)}</dd></div>
           <div><dt className="text-xs text-muted">Severity</dt><dd>{incident.severity}</dd></div>
+          {(incident.estimated_speed_kmh != null || (flags.speed_calibration?.enabled && incident.camera_id)) && (
+            <div className="col-span-2">
+              <dt className="text-xs text-muted">Estimated speed</dt>
+              {incident.estimated_speed_kmh != null ? (
+                <dd>
+                  <span className="numeric font-medium">
+                    {incident.estimated_speed_kmh.toFixed(1)} ± {(incident.speed_error_kmh ?? 2).toFixed(1)} km/h
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {incident.speed_note || "Estimated speed (+/- error), valid near the calibrated area only"}
+                  </span>
+                </dd>
+              ) : (
+                <dd className="text-xs text-muted">Not available: camera not calibrated.</dd>
+              )}
+            </div>
+          )}
           <div><dt className="text-xs text-muted">{incident.detector_mode === "dual" ? "Blended score" : "Rule score"}</dt><dd className="numeric">{Math.round(incident.confidence)}% <span className="text-xs text-muted">(not a probability)</span></dd></div>
           {(incident.detector_mode != null || incident.model_confidence != null || incident.rule_confidence != null) && (
             <>

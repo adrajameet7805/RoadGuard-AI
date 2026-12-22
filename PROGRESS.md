@@ -19,7 +19,7 @@
 | P3 | Ph14 | DBSCAN clustering | — | DONE | `p3-dbscan-hotspots` | 2026-12-22 |
 | P4 | Ph15 | Discord + Telegram alerts | — | DONE | `p4-discord-alerts` | 2026-12-22 |
 | P5 | Ph11 | Dual-detector | — | DONE | `p5-dual-detector` | 2026-12-22 |
-| P6 | Ph13 | Speed calibration | — | NOT STARTED | — | — |
+| P6 | Ph13 | Speed calibration | — | DONE | `p6-speed-calibration` | 2026-12-22 |
 | P7 | Ph11b | Training pipeline | P5 | NOT STARTED | — | — |
 | P8 | Ph16 | ANPR + privacy | P2 | NOT STARTED | — | — |
 | P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | NOT STARTED | — | — |

@@ -75,6 +75,10 @@ class Incident(Base):
     rule_confidence = Column(Float, nullable=True)
     model_confidence = Column(Float, nullable=True)
     detector_mode = Column(String, nullable=True)
+    # --- added in migration 0006 (Ph13 speed calibration) ---
+    estimated_speed_kmh = Column(Float, nullable=True)
+    speed_error_kmh = Column(Float, nullable=True)
+    speed_note = Column(Text, nullable=True)
 
     @validates("severity")
     def validate_severity(self, key, value):
@@ -116,6 +120,7 @@ class Camera(Base):
     notes = Column(Text, nullable=True)
     is_sample = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+    calibration_json = Column(Text, nullable=True)
 
     @validates("source_type")
     def validate_source_type(self, key, value):

@@ -292,4 +292,5 @@ def build_detector_config(db: Session) -> DetectorConfig:
         near_miss_persistence_frames=int(values["near_miss_persistence_frames"]),
         dual_detector=flags.is_enabled("dual_detector") and bool(values["dual_detector_enabled"]),
         dual_detector_weight=float(values["dual_detector_weight"]),
+        speed_calibration=flags.is_enabled("speed_calibration"),
     )

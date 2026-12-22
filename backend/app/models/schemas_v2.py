@@ -61,10 +61,30 @@ class CameraOut(CameraIn):
     id: str
     is_sample: bool = False
     created_at: Optional[dt.datetime] = None
+    calibrated: bool = False
+    calibration: Optional[Dict[str, Any]] = None
 
     @field_serializer("created_at")
     def _utc(self, value):
         return utc_iso(value)
+
+    @classmethod
+    def from_orm_decoded(cls, cam) -> "CameraOut":
+        from app.detection.calibration import decode_calibration
+
+        cal = decode_calibration(getattr(cam, "calibration_json", None))
+        return cls(
+            id=cam.id,
+            name=cam.name,
+            latitude=cam.latitude,
+            longitude=cam.longitude,
+            source_type=cam.source_type,
+            notes=cam.notes,
+            is_sample=bool(cam.is_sample),
+            created_at=cam.created_at,
+            calibrated=cal is not None,
+            calibration=cal,
+        )
 
 
 class TelegramTestIn(BaseModel):

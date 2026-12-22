@@ -81,6 +81,7 @@ class DetectorConfig:
     near_miss_persistence_frames: int = 4
     dual_detector: bool = False        # Ph11: blend optional fine-tuned accident model
     dual_detector_weight: float = 0.4
+    speed_calibration: bool = False    # Ph13: compute km/h using per-camera calibration
 
 
 @dataclass
@@ -106,6 +107,9 @@ class AccidentAlert:
     rule_confidence: Optional[float] = None
     model_confidence: Optional[float] = None
     detector_mode: Optional[str] = None
+    estimated_speed_kmh: Optional[float] = None
+    speed_error_kmh: Optional[float] = None
+    speed_note: Optional[str] = None
 
 
 @dataclass

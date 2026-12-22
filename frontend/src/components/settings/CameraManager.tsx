@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Camera as CameraIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Camera as CameraIcon, Gauge, Pencil, Plus, Trash2 } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -7,9 +7,10 @@ import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { SampleBadge } from "@/components/live/SourceBadge";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { api } from "@/lib/api";
 import { extractErrorMessage } from "@/hooks/useConfigSettings";
-import type { Camera } from "@/lib/types";
+import type { Camera, CameraCalibration } from "@/lib/types";
 
 const LocationMap = lazy(() => import("@/components/upload/LocationMap"));
 
@@ -54,6 +55,8 @@ function validCoords(latStr: string, lngStr: string): [number, number] | null {
 
 export function CameraManager() {
   const toast = useToast();
+  const { flags } = useFeatureFlags();
+  const calibrationEnabled = Boolean(flags.speed_calibration?.enabled);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +66,15 @@ export function CameraManager() {
   const [saving, setSaving] = useState(false);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [calCam, setCalCam] = useState<Camera | null>(null);
+  const [calMode, setCalMode] = useState<"two_point" | "homography">("two_point");
+  const [calPointsText, setCalPointsText] = useState("100,250; 540,250");
+  const [calDistance, setCalDistance] = useState("15");
+  const [calWidthM, setCalWidthM] = useState("8");
+  const [calLengthM, setCalLengthM] = useState("20");
+  const [calError, setCalError] = useState<string | null>(null);
+  const [calSaving, setCalSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +148,83 @@ export function CameraManager() {
     }
   };
 
+  const openCalibration = (cam: Camera) => {
+    setCalCam(cam);
+    setCalError(null);
+    const existing = cam.calibration;
+    if (existing) {
+      setCalMode(existing.mode);
+      setCalPointsText(existing.points.map(([x, y]) => `${x},${y}`).join("; "));
+      setCalDistance(existing.distance_m != null ? String(existing.distance_m) : "15");
+      setCalWidthM(existing.width_m != null ? String(existing.width_m) : "8");
+      setCalLengthM(existing.length_m != null ? String(existing.length_m) : "20");
+    } else {
+      setCalMode("two_point");
+      setCalPointsText("100,250; 540,250");
+      setCalDistance("15");
+      setCalWidthM("8");
+      setCalLengthM("20");
+    }
+  };
+
+  const saveCalibration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!calCam) return;
+    setCalError(null);
+    const parsedPts = calPointsText
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((pair) => pair.split(",").map((v) => Number(v.trim())));
+    const expected = calMode === "two_point" ? 2 : 4;
+    if (parsedPts.length !== expected || parsedPts.some((p) => p.length !== 2 || p.some((n) => !Number.isFinite(n)))) {
+      setCalError(`Enter ${expected} pixel pairs separated by semicolons (e.g. x1,y1; x2,y2).`);
+      return;
+    }
+    const payload: CameraCalibration =
+      calMode === "two_point"
+        ? {
+            mode: "two_point",
+            points: parsedPts as [number, number][],
+            distance_m: Number(calDistance),
+            reference_width_px: 640,
+          }
+        : {
+            mode: "homography",
+            points: parsedPts as [number, number][],
+            width_m: Number(calWidthM),
+            length_m: Number(calLengthM),
+            reference_width_px: 640,
+          };
+    setCalSaving(true);
+    try {
+      await api.put<Camera>(`/api/cameras/${calCam.id}/calibration`, payload);
+      toast.push({ tone: "success", title: "Calibration saved", description: `${calCam.name} (${calMode})` });
+      setCalCam(null);
+      await load();
+    } catch (err) {
+      setCalError(extractErrorMessage(err, "Calibration failed validation."));
+    } finally {
+      setCalSaving(false);
+    }
+  };
+
+  const clearCalibration = async () => {
+    if (!calCam) return;
+    setCalSaving(true);
+    setCalError(null);
+    try {
+      await api.delete<Camera>(`/api/cameras/${calCam.id}/calibration`);
+      toast.push({ tone: "info", title: "Calibration cleared", description: calCam.name });
+      setCalCam(null);
+      await load();
+    } catch (err) {
+      setCalError(extractErrorMessage(err, "Could not clear calibration."));
+    } finally {
+      setCalSaving(false);
+    }
+  };
+
   const removeCamera = async (cam: Camera) => {
     setBusyDeleteId(cam.id);
     setDeleteError(null);
@@ -199,6 +288,11 @@ export function CameraManager() {
                   <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] text-fg-2">
                     {cam.source_type.replace(/_/g, " ")}
                   </span>
+                  {calibrationEnabled && (
+                    <span className={`rounded px-1.5 py-0.5 text-[11px] ${cam.calibrated ? "bg-success/15 text-success-text" : "bg-elevated text-muted"}`}>
+                      {cam.calibrated ? `Calibrated (${cam.calibration?.mode === "homography" ? "4-pt" : "2-pt"})` : "Not calibrated"}
+                    </span>
+                  )}
                   {cam.is_sample && <SampleBadge />}
                 </div>
                 <p className="mt-0.5 font-mono text-xs text-muted">
@@ -207,6 +301,11 @@ export function CameraManager() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                {calibrationEnabled && (
+                  <Button variant="secondary" size="sm" onClick={() => openCalibration(cam)} aria-label={`Calibrate speed for ${cam.name}`}>
+                    <Gauge className="size-3.5" aria-hidden="true" /> Calibrate speed
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={() => openEdit(cam)} aria-label={`Edit ${cam.name}`}>
                   <Pencil className="size-3.5" aria-hidden="true" /> Edit
                 </Button>
@@ -332,6 +431,107 @@ export function CameraManager() {
             <Button type="submit" disabled={saving}>
               {saving ? "Saving..." : draft.id ? "Update camera" : "Save camera"}
             </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={calCam !== null}
+        onClose={() => setCalCam(null)}
+        title={`Speed calibration${calCam ? `: ${calCam.name}` : ""}`}
+        className="max-w-lg"
+      >
+        <form onSubmit={saveCalibration} className="flex flex-col gap-3">
+          <p className="text-xs text-muted">
+            Provide real pixel points on a 640 px reference frame. Estimates show ± error and apply near the calibrated region only.
+          </p>
+          <div>
+            <label htmlFor="cal-mode" className="mb-1 block text-xs text-muted">Calibration mode</label>
+            <select
+              id="cal-mode"
+              className={`${field} w-full`}
+              value={calMode}
+              onChange={(e) => {
+                const next = e.target.value as "two_point" | "homography";
+                setCalMode(next);
+                setCalPointsText(
+                  next === "two_point"
+                    ? "100,250; 540,250"
+                    : "180,180; 460,180; 560,340; 80,340"
+                );
+              }}
+            >
+              <option value="two_point">2-point reference line</option>
+              <option value="homography">4-point perspective homography</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="cal-points" className="mb-1 block text-xs text-muted">
+              {calMode === "two_point" ? "Pixel points (x1,y1; x2,y2)" : "4 quad corners (x1,y1; x2,y2; x3,y3; x4,y4)"}
+            </label>
+            <input
+              id="cal-points"
+              type="text"
+              className={`${field} w-full font-mono text-xs`}
+              value={calPointsText}
+              onChange={(e) => setCalPointsText(e.target.value)}
+            />
+          </div>
+
+          {calMode === "two_point" ? (
+            <div>
+              <label htmlFor="cal-dist" className="mb-1 block text-xs text-muted">Real-world distance (meters)</label>
+              <input
+                id="cal-dist"
+                type="number"
+                step="0.5"
+                className={`${field} w-full`}
+                value={calDistance}
+                onChange={(e) => setCalDistance(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="cal-width" className="mb-1 block text-xs text-muted">Road width (meters)</label>
+                <input
+                  id="cal-width"
+                  type="number"
+                  step="0.5"
+                  className={`${field} w-full`}
+                  value={calWidthM}
+                  onChange={(e) => setCalWidthM(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="cal-length" className="mb-1 block text-xs text-muted">Zone length (meters)</label>
+                <input
+                  id="cal-length"
+                  type="number"
+                  step="0.5"
+                  className={`${field} w-full`}
+                  value={calLengthM}
+                  onChange={(e) => setCalLengthM(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          {calError && (
+            <p role="alert" className="text-sm text-danger-text">{calError}</p>
+          )}
+
+          <div className="mt-2 flex flex-wrap justify-between gap-2">
+            {calCam?.calibrated ? (
+              <Button type="button" variant="danger" size="sm" disabled={calSaving} onClick={() => void clearCalibration()}>
+                Clear calibration
+              </Button>
+            ) : <span />}
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => setCalCam(null)}>Cancel</Button>
+              <Button type="submit" disabled={calSaving}>{calSaving ? "Saving..." : "Save calibration"}</Button>
+            </div>
           </div>
         </form>
       </Modal>

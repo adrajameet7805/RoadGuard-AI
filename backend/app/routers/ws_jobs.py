@@ -38,6 +38,7 @@ from app.db import crud, settings_store
 from app.db.database import SessionLocal
 from app.db.models import Camera, Upload
 from app.detection.analyzer import StreamAnalyzer
+from app.detection.calibration import decode_calibration
 from app.detection.evidence import EvidenceRecorder
 from app.detection.pipeline import RateMeter
 from app.jobs import job_manager
@@ -107,6 +108,7 @@ async def webcam(websocket: WebSocket):
             tg_on = bool(crud.get_settings(db).telegram_enabled)
             dc_on = discord_enabled(db)
             dc_url = discord_webhook()
+            cam_cal = decode_calibration(camera.calibration_json) if (camera and cfg.speed_calibration) else None
 
         # The browser already throttles to a few FPS, so every received frame is analysed.
         values = {**values, "process_every_nth_frame": 1}
@@ -130,7 +132,15 @@ async def webcam(websocket: WebSocket):
         )
         evidence = EvidenceRecorder()
         sec_det = svc.get_secondary_detector()[0] if cfg.dual_detector else None
-        analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink, secondary_detector=sec_det)
+        analyzer = StreamAnalyzer(
+            detector,
+            values,
+            cfg,
+            evidence,
+            sink,
+            secondary_detector=sec_det,
+            camera_calibration=cam_cal,
+        )
         meter, t0, index, sized = RateMeter(), time.monotonic(), 0, False
         await websocket.send_json({"type": "ready", "analysis_width": values["resize_width"]})
 

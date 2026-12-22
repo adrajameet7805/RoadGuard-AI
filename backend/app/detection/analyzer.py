@@ -20,6 +20,7 @@ from typing import Dict, List, Optional
 import cv2
 import numpy as np
 
+from app.detection.calibration import estimate_track_speed_kmh
 from app.detection.dual import blend_confidences, probe_secondary_confidence
 from app.detection.evidence import EvidenceRecorder
 from app.detection.signals import AccidentAlert, DetectorConfig, MultiSignalDetector, severity_for_score
@@ -56,9 +57,11 @@ class FrameResult:
 
 class StreamAnalyzer:
     def __init__(self, detector, values: dict, detector_config: DetectorConfig,
-                 evidence: EvidenceRecorder, sink, secondary_detector=None):
+                 evidence: EvidenceRecorder, sink, secondary_detector=None,
+                 camera_calibration: Optional[dict] = None):
         self.detector = detector
         self.secondary_detector = secondary_detector
+        self.camera_calibration = camera_calibration
         self.resize_width = int(values["resize_width"])
         self.every_nth = max(1, int(values["process_every_nth_frame"]))
         self.tracker = CentroidIoUTracker()
@@ -104,6 +107,12 @@ class StreamAnalyzer:
                     alert.severity = severity_for_score(alert.confidence)
                 else:
                     alert.detector_mode = "single_fallback"
+            if self.engine.cfg.speed_calibration and self.camera_calibration is not None:
+                est = estimate_track_speed_kmh(
+                    self.camera_calibration, tracks, alert.track_ids, w
+                )
+                if est is not None:
+                    alert.estimated_speed_kmh, alert.speed_error_kmh, alert.speed_note = est
             for tid in alert.track_ids:
                 self._flagged_until[tid] = timestamp + FLAG_HOLD_SECONDS
             self._handle_alert(alert, frame, small, scale, tracks)

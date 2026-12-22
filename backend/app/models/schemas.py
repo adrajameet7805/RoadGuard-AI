@@ -64,6 +64,10 @@ class IncidentOut(BaseModel):
     rule_confidence: Optional[float] = None
     model_confidence: Optional[float] = None
     detector_mode: Optional[str] = None
+    # --- Phase 13 ---
+    estimated_speed_kmh: Optional[float] = None
+    speed_error_kmh: Optional[float] = None
+    speed_note: Optional[str] = None
     snapshot_url: Optional[str] = None        # safe URL, instead of a server file path
     clip_url: Optional[str] = None
 

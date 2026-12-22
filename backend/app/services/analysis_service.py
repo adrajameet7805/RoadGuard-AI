@@ -27,6 +27,7 @@ from app.db import crud, settings_store
 from app.db.database import SessionLocal
 from app.db.models import Camera, Upload
 from app.detection.analyzer import StreamAnalyzer
+from app.detection.calibration import decode_calibration
 from app.detection.dual import default_finetuned_model_path, load_secondary_detector
 from app.detection.evidence import EvidenceRecorder
 from app.detection.pipeline import Counters, Hooks, JobCancelled, VideoError, run_video
@@ -275,7 +276,17 @@ class AnalysisService:
             )
             evidence = EvidenceRecorder()
             sec_det = get_secondary_detector()[0] if cfg.dual_detector else None
-            analyzer = StreamAnalyzer(detector, values, cfg, evidence, sink, secondary_detector=sec_det)
+            cam_row = db.get(Camera, upload.camera_id) if upload.camera_id else None
+            cam_cal = decode_calibration(cam_row.calibration_json) if (cam_row and cfg.speed_calibration) else None
+            analyzer = StreamAnalyzer(
+                detector,
+                values,
+                cfg,
+                evidence,
+                sink,
+                secondary_detector=sec_det,
+                camera_calibration=cam_cal,
+            )
             writer = TrackWriter(upload_id)              # box timeline, served to the player later
             inspect_writer = InspectWriter(upload_id) if cfg.inspect else None
             last_db = [0.0]
