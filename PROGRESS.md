@@ -23,3 +23,8 @@
 | P7 | Ph11b | Training pipeline | P5 | DONE | `p7-training-pipeline` | 2026-12-22 |
 | P8 | Ph16 | ANPR + privacy | P2 | DONE | `p8-anpr-privacy` | 2026-12-22 |
 | P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | DONE | `p9-docs-eval-deploy` | 2026-12-22 |
+
+## Telegram verification (2026-12-22)
+- Secret scan: repo & full `git log --all -p` clean (token present only in gitignored `backend/.env`).
+- Added helper scripts `scripts/telegram_find_chat_id.py` and `scripts/send_telegram_test.py` and updated `.env.example` placeholders.
+- Operator action required: `/revoke` exposed token in `@BotFather` for `@roadguard_aalerts_bot`, paste new token into `backend/.env`, message the bot, run `telegram_find_chat_id.py`, then `send_telegram_test.py`.

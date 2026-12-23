@@ -1,4 +1,4 @@
-# RoadGuard AI — Results
+# RoadGuard AI — Results Template
 
 ## Metric definitions (for the report's methodology section)
 
@@ -10,87 +10,67 @@
   real accidents.
 - **F1 score** = harmonic mean of precision and recall — a single number
   that penalizes a system that's only good at one of the two.
+- **False alarms per hour** = total alerts raised on `normal/` clips ÷ total hours of `normal/` footage — measures operator alert fatigue directly.
 
 For an accident-detection system, missing a real accident (low recall) is
 usually worse than one extra confirm/dismiss click (lower precision) —
-which is the actual design justification for keeping the confirm/cancel
-human-in-the-loop step rather than trying to push precision to 100% by
-making the rules much stricter (which would only increase missed events).
+which is the design justification for keeping the confirm/false-alarm
+human-in-the-loop step (and transitioning unanswered alerts to `Unverified`)
+rather than pushing precision to 100% by making rules overly strict.
 
 ---
 
-## 1. Synthetic scenario suite (worked example — these numbers are real)
+## 1. Synthetic scenario suite (unit regression check)
 
-Produced by `backend/tests/evaluate_rules_offline.py`, last run during
-development of this project:
+Produced by `backend/tests/evaluate_rules_offline.py` against `backend/tests/eval_scenarios.py`
+(note: this is a fast synthetic rule sanity check, NOT served by `/api/analytics/evaluation`):
 
 | Scenario | Expected | Predicted | Outcome |
 |---|---|---|---|
-| Head-on collision: two tracks' boxes suddenly overlap | Accident | Accident | TP ✅ |
-| Sudden stop after sustained speed (rear-end style) | Accident | Accident | TP ✅ |
-| Abrupt direction reversal (spin-out) | Accident | Accident | TP ✅ |
-| Steady straight-line cruising | No accident | No accident | TN ✅ |
-| Gradual braking approaching a red light | No accident | **Accident** | **FP ❌** |
-| Gentle, gradual lane change | No accident | No accident | TN ✅ |
-| Queued adjacent-lane traffic, sustained light overlap | No accident | No accident | TN ✅ |
+| Head-on collision: two tracks' boxes suddenly overlap | Accident | Accident | TP |
+| Sudden stop after sustained speed (rear-end style) | Accident | Accident | TP |
+| Abrupt direction reversal (spin-out) | Accident | Accident | TP |
+| Steady straight-line cruising | No accident | No accident | TN |
+| Gradual braking approaching a red light | No accident | **Accident** | **FP** |
+| Gentle, gradual lane change | No accident | No accident | TN |
+| Queued adjacent-lane traffic, sustained light overlap | No accident | No accident | TN |
 
 **Accuracy: 85.7% · Precision: 75.0% · Recall: 100.0% · F1: 85.7%**
 Confusion matrix: TP=3, FP=1, FN=0, TN=3 (n=7)
 
-### Discussion (good viva material)
-
-The one miss is informative, not embarrassing: a car braking smoothly
-over ~10 frames to a near-stop triggered `sudden_speed_drop` /
-`stopped_after_high_speed` because, near the end of a long gradual
-deceleration, the *current* frame's speed becomes small relative to the
-*recent average* speed — the rule can't currently tell "gradual, smooth
-decay" apart from "sudden stop" once the sequence gets close to zero. Two
-concrete fixes worth stating in the report's future-work section:
-
-1. Compare the current frame's speed against the *immediately preceding
-   frame* (first derivative / jerk) rather than a multi-frame average, so
-   a smooth decay curve is recognized as smooth.
-2. Add a minimum-deceleration-rate check: only flag a speed drop if the
-   deceleration itself was abrupt (large change in the rate of slowing),
-   not just the final speed being low.
-
-This is exactly the kind of false positive the confirm/false-alarm UI
-step (Live Monitoring page) exists to catch in practice.
-
 ---
 
-## 2. Real video dataset (template — fill in after running `scripts/evaluate_on_labeled_videos.py`)
+## 2. Real labelled video dataset (`backend/evaluate.py`)
 
-| Video | Ground truth | Predicted | Confidence | Outcome | Notes |
+Run `backend/evaluate.py` against a labelled folder containing `accident/` and `normal/` clips:
+
+```bash
+cd backend
+python evaluate.py --dataset-dir ../data/eval_dataset --dataset-name "Your-Dataset-Name"
+```
+
+This writes `data/evaluation/latest.json` (read live by **Overview** and **Analytics**). Fill in the tables below from its terminal output:
+
+### Per-clip results
+
+| Clip | Folder (`accident` / `normal`) | Alerts raised | Duration (s) | Outcome (`TP`/`FP`/`FN`/`TN`) | Notes |
 |---|---|---|---|---|---|
-| _clip01.mp4_ | _Accident, 8.0–11.5s_ | | | | |
-| _clip02.mp4_ | _Normal_ | | | | |
+| _clip01.mp4_ | _accident_ | | | | |
+| _clip02.mp4_ | _normal_ | | | | |
 | ... | | | | | |
 
-**Accuracy: ___% · Precision: ___% · Recall: ___% · F1: ___%**
-Confusion matrix: TP=___ FP=___ FN=___ TN=___ (n=___)
+### Summary metrics & comparison
 
-Sample size used: ___ clips (___ accident, ___ normal)
+| Configuration | Dataset | Accuracy | Precision | Recall | F1 Score | False Alarms / hr | Confusion Matrix (`TP / FP / FN / TN`) |
+|---|---|---|---|---|---|---|---|
+| **Rules only** (`yolov8n.pt` + multi-signal rules) | _Name (n=___)_ | ___% | ___% | ___% | ___% | ___ /hr | `TP=__ FP=__ FN=__ TN=__` |
+| **Rules + fine-tuned model** (`--fine-tuned-model`) | _Name (n=___)_ | _Not available (unless trained)_ | | | | | |
 
-### How to fill this in
-1. Follow `README.md` section 4 to gather and trim 15-30 short clips.
-2. Run `python backend/scripts/evaluate_on_labeled_videos.py` once to
-   generate `backend/tests/eval_labels.csv`, then edit that CSV with your
-   real clip filenames, labels, and (for accident clips) the ground-truth
-   time window.
-3. Run the script again. It prints this exact table to the terminal and
-   overwrites `docs/eval_results.json`, which the Analytics page's
-   evaluation panel reads live.
-4. Copy the printed numbers into the table above for your report.
+> If you have not trained a fine-tuned model yet, leave the second row as **"Not available"** and cite the Roboflow Universe / Kaggle training workflow printed by `evaluate.py`.
 
 ---
 
-## 3. Comparing the two
+## 3. Discussion points for the report
 
-Expect the real-video numbers to be lower than the synthetic suite's —
-that gap is itself a legitimate, reportable finding: it quantifies how
-much harder real footage (occlusion, camera shake, lighting, multiple
-simultaneous tracks) is than clean synthetic motion, which is precisely
-why Step 8 of this project separates "does the rule logic work at all"
-(synthetic, fast, 100% reproducible) from "does the system work on real
-footage" (the number that actually matters for the report's conclusion).
+1. **Gap between synthetic scenarios and real footage:** Real dashcam/CCTV clips introduce camera shake, lighting changes, occlusion, and partial detections—quantifying the drop between synthetic sanity tests and real footage is an honest, strong academic finding.
+2. **Gradual braking false positive:** Explain how `MIN_SPEED_FOR_DROP_PX` and requiring `>= 2` agreeing signals for `N=8` frames in `MultiSignalDetector` mitigate single-rule braking triggers, and propose jerk (acceleration derivative) filtering as future work.

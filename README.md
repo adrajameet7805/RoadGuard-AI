@@ -1,184 +1,650 @@
-# RoadGuard AI
+<a id="top"></a>
 
-An explainable, 100% free and open-source road accident detection and traffic-intelligence platform.
-Upload dashcam/CCTV footage or stream a webcam; RoadGuard AI detects and tracks vehicles and road users on a laptop CPU, flags likely accidents using transparent multi-signal rules (not a black-box score), records snapshot + H.264 clip evidence, and provides live review, interactive mapping, analytics, PDF/CSV reports, and optional Telegram/Discord alerts.
+<div align="center">
 
-Additional advanced capabilities (frame inspection, probable cause, near-miss tracking, DBSCAN hotspots, Discord alerts, dual-detector fusion, speed calibration, and ANPR with privacy controls) are included behind OFF-by-default environment feature flags. See [docs/WHATS_NEW_AND_VIVA.md](docs/WHATS_NEW_AND_VIVA.md).
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:1e293b,100:0284c7&height=210&section=header&text=RoadGuard%20AI&fontSize=56&fontColor=f8fafc&animation=fadeIn&fontAlignY=38&desc=Explainable%20CPU-Only%20Road%20Accident%20Detection%20%26%20Traffic%20Intelligence&descAlignY=62&descSize=16" alt="RoadGuard AI header banner" width="100%" />
 
-No paid APIs. No cloud billing. No GPU required.
+<a href="https://github.com/adrajameet7805/RoadGuard-AI">
+  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=21&duration=3000&pause=900&color=38BDF8&center=true&vCenter=true&width=760&lines=Explainable+Multi-Signal+Accident+Detection;Runs+on+a+Normal+Laptop+CPU;Upload%2C+Webcam+and+Evidence+Clips;8+Feature+Flags%2C+All+OFF+by+Default;Zero+Paid+APIs+%7C+100%25+Open+Source" alt="RoadGuard AI typing tagline" />
+</a>
 
----
+<br/><br/>
 
-## 1. Prerequisites
+<img src="https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10-3.12" />
+<img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+<img src="https://img.shields.io/badge/React-18%20%2B%20TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=0f172a" alt="React 18 and TypeScript" />
+<img src="https://img.shields.io/badge/YOLOv8-Ultralytics-111827?style=for-the-badge&logo=yolo&logoColor=white" alt="YOLOv8" />
+<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="License: MIT" /></a>
 
-| Tool | Version | Check with |
-|---|---|---|
-| Python | 3.10–3.12 | `python --version` |
-| Node.js | 18+ (20 LTS recommended) | `node --version` |
-| npm | 9+ | `npm --version` |
+<br/>
 
-~2 GB free disk space (Python packages including `ultralytics`/`torch` + the ~6 MB `yolov8n.pt` weights downloaded on first real detection run).
+<img src="https://img.shields.io/github/stars/adrajameet7805/RoadGuard-AI?style=for-the-badge&logo=github&color=0284c7" alt="GitHub stars" />
+<img src="https://img.shields.io/github/forks/adrajameet7805/RoadGuard-AI?style=for-the-badge&logo=github&color=0284c7" alt="GitHub forks" />
+<img src="https://img.shields.io/github/issues/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="GitHub issues" />
+<img src="https://img.shields.io/github/last-commit/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="Last commit" />
+<img src="https://img.shields.io/github/repo-size/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="Repository size" />
 
----
+<br/><br/>
 
-## 2. Setup commands
+<img src="assets/hero.svg" alt="Animated illustration: two vehicles approach, their boxes overlap, and RoadGuard AI flags the collision_overlap and sudden_speed_drop rules" width="100%" />
 
-### Backend (FastAPI + SQLite + OpenCV + YOLOv8n)
+<br/>
 
-```bash
+<a href="#why-roadguard-ai"><b>Why</b></a> &nbsp;•&nbsp;
+<a href="#how-it-works"><b>How it works</b></a> &nbsp;•&nbsp;
+<a href="#features"><b>Features</b></a> &nbsp;•&nbsp;
+<a href="#phase-10-feature-flags"><b>Feature flags</b></a> &nbsp;•&nbsp;
+<a href="#quick-start"><b>Quick start</b></a> &nbsp;•&nbsp;
+<a href="#alerts-setup"><b>Alerts</b></a> &nbsp;•&nbsp;
+<a href="#deployment"><b>Deploy</b></a> &nbsp;•&nbsp;
+<a href="#license"><b>License</b></a>
+
+</div>
+
+<br/>
+
+<table align="center">
+  <tr>
+    <td align="center" width="200"><h2>4</h2><sub>transparent<br/>detection rules</sub></td>
+    <td align="center" width="200"><h2>8</h2><sub>feature flags<br/>all OFF by default</sub></td>
+    <td align="center" width="200"><h2>0</h2><sub>paid APIs<br/>or cloud costs</sub></td>
+    <td align="center" width="200"><h2>CPU</h2><sub>no GPU needed<br/>at runtime</sub></td>
+  </tr>
+</table>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Why RoadGuard AI
+
+**RoadGuard AI** turns dashcam and CCTV video into reviewable accident intelligence. It ingests uploaded videos or live browser webcam frames, tracks road users across frames, flags likely collisions with **four transparent rules** (never an opaque probability), saves an annotated snapshot and a ~10-second H.264 evidence clip, and gives operators a review queue, interactive map, analytics, and PDF/CSV reports.
+
+It is built with FastAPI, SQLite/SQLAlchemy, OpenCV, Ultralytics YOLOv8n, and React + TypeScript, and runs on a normal laptop CPU.
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>🔍 Explainable</h4>
+      Every alert shows exactly which rules fired and how much each contributed. You can audit the score line by line.
+    </td>
+    <td width="33%" valign="top">
+      <h4>🧑‍⚖️ Human in the loop</h4>
+      Operators confirm or reject incidents. Expired alerts become <code>Unverified</code>, never auto-confirmed.
+    </td>
+    <td width="33%" valign="top">
+      <h4>🪪 Honest by design</h4>
+      Unmeasurable values show <code>Not available</code> with a reason. Simulated demos carry a visible <code>Sample data</code> badge.
+    </td>
+  </tr>
+</table>
+
+> [!IMPORTANT]
+> **Honest scope:** RoadGuard AI is an educational and demonstration platform. It is **not a certified traffic-enforcement or life-safety system**. Confidence scores are deterministic weighted rule sums (0–100), and calibrated speed estimates always state an error margin valid only inside the calibrated zone.
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## How it works
+
+<img src="assets/pipeline.svg" alt="Animated pipeline: source, detector, tracker, rules, evidence, delivery" width="100%" />
+
+<details>
+<summary><b>Full architecture diagram</b></summary>
+
+```mermaid
+flowchart LR
+    SRC["Video Upload / Webcam / Simulated Demo"] --> ANA["StreamAnalyzer (OpenCV Resize + Frame Skip)"]
+    ANA --> DET["YOLOv8n VehicleDetector (+ Optional Dual Model)"]
+    DET --> TRK["CentroidIoUTracker (Track History, Speed, Heading)"]
+    TRK --> SIG["MultiSignalDetector (4 Rules, Persistence N, Cooldown)"]
+    SIG --> EVD["EvidenceRecorder (Annotated JPEG + 10s H.264 MP4)"]
+    SIG --> SINK["AlertSink"]
+    SINK --> DB["SQLite / SQLAlchemy (Incidents, History, Settings)"]
+    EVD --> DB
+    SINK -. "If enabled & not near-miss" .-> AL["Telegram / Discord Async Queues"]
+    DB --> API["FastAPI REST + WebSocket (/api/*, /ws/*)"]
+    API --> UI["React Dashboard (Review, Map, Analytics, Reports, Settings)"]
+    DB -. "Confirmed + ANPR enabled" .-> ANPR["Local ANPR + Privacy Audit"]
+```
+
+More detail: [`docs/architecture.md`](docs/architecture.md) and [`INTEGRATION_MAP.md`](INTEGRATION_MAP.md).
+
+</details>
+
+## Explainable detection rules
+
+No black box. Each incident carries the named rules that fired:
+
+| Rule | Weight | Bar |
+|---|:---:|---|
+| `collision_overlap` | **45** | `█████████░░░░░░░░░░░` |
+| `sudden_speed_drop` | **25** | `█████░░░░░░░░░░░░░░░` |
+| `stopped_after_high_speed` | **25** | `█████░░░░░░░░░░░░░░░` |
+| `abrupt_direction_change` | **15** | `███░░░░░░░░░░░░░░░░░` |
+
+The score is a deterministic **weighted rule sum (0–100)** with a persistence requirement and a cooldown. It is not a learned probability. Rules live in [`backend/app/detection/signals.py`](backend/app/detection/signals.py).
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Features
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>🎯 Detection and tracking</h4>
+      YOLOv8n road classes (<code>car</code>, <code>motorcycle</code>, <code>bus</code>, <code>truck</code>, <code>bicycle</code>, <code>person</code>) with a centroid + IoU tracker.<br/>
+      <sub><a href="backend/app/detection/detector.py">detector.py</a> · <a href="backend/app/detection/tracker.py">tracker.py</a></sub>
+    </td>
+    <td width="33%" valign="top">
+      <h4>🧠 Multi-signal rules</h4>
+      Four named rules plus persistence and cooldown, so one real event produces one alert.<br/>
+      <sub><a href="backend/app/detection/signals.py">signals.py</a></sub>
+    </td>
+    <td width="33%" valign="top">
+      <h4>🛰️ Live review</h4>
+      WebSocket frame and track stream, with a human Confirm / False Alarm workflow.<br/>
+      <sub><a href="backend/app/routers/ws_jobs.py">ws_jobs.py</a> · <a href="backend/app/routers/incidents.py">incidents.py</a></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>🎞️ Evidence recorder</h4>
+      Annotated JPEG snapshot plus a ~10 s H.264 MP4 pre/post clip via bundled <code>ffmpeg</code> (<code>imageio-ffmpeg</code>).<br/>
+      <sub><a href="backend/app/detection/evidence.py">evidence.py</a></sub>
+    </td>
+    <td width="33%" valign="top">
+      <h4>🗺️ Map, analytics, reports</h4>
+      Leaflet map (with a <code>Not on the map</code> list for unlocated incidents), Recharts analytics, CSV and ReportLab PDF exports.<br/>
+      <sub><a href="frontend/src/pages/">frontend/src/pages</a></sub>
+    </td>
+    <td width="33%" valign="top">
+      <h4>📣 Telegram alerts</h4>
+      Optional, best-effort background photo + Google Maps link notifications.<br/>
+      <sub><a href="backend/app/utils/telegram.py">telegram.py</a></sub>
+    </td>
+  </tr>
+</table>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Phase 10 feature flags
+
+Eight modular capabilities, **all OFF by default**. With every flag off, the app behaves exactly like the Phase 1–9 baseline. Enable them one at a time in `backend/.env`.
+
+| # | Capability | Flag | Default | What it does |
+|:-:|---|---|:-:|---|
+| 1 | **Frame & signal inspection** | `ROADGUARD_FLAG_INSPECT_MODE` | OFF | Per-frame speeds, pairwise IoUs, rule candidates, cooldown blocks |
+| 2 | **Probable cause** | `ROADGUARD_FLAG_PROBABLE_CAUSE` | OFF | Deterministic geometry lookup with an `Undetermined` fallback |
+| 3 | **Near-miss detection** | `ROADGUARD_FLAG_NEAR_MISS` | OFF | Close calls logged separately; excluded from confirmed totals and alerts |
+| 4 | **DBSCAN hotspots** | `ROADGUARD_FLAG_DBSCAN_CLUSTERING` | OFF | Haversine clustering, separate noise list, grid fallback |
+| 5 | **Discord alerts** | `ROADGUARD_FLAG_DISCORD_ALERTS` | OFF | Async webhook delivery with retry, 429 backoff, masked secrets |
+| 6 | **Dual-detector fusion** | `ROADGUARD_FLAG_DUAL_DETECTOR` | OFF | Optional fine-tuned accident model beside YOLOv8n, clean fallback |
+| 7 | **Speed calibration** | `ROADGUARD_FLAG_SPEED_CALIBRATION` | OFF | 2-point scale or 4-point homography → estimated km/h (± error) |
+| 8 | **ANPR + privacy** | `ROADGUARD_FLAG_ANPR_PRIVACY` | OFF | Confirmed-only plate OCR, purge, retention, masked exports |
+
+<details>
+<summary><b>1 · Frame &amp; signal inspection</b> &nbsp;<code>ROADGUARD_FLAG_INSPECT_MODE</code></summary>
+
+- **How it works:** Captures per-frame normalized pixel speeds, pairwise track IoUs, active rule candidates, and cooldown suppressions as JSONL inspection timelines (`backend/app/services/track_store.py`).
+- **Limitations:** Adds disk I/O and CPU per analysed frame (`272.96 ms` vs `211.24 ms` baseline over `1200` synthetic benchmark frames on the author's laptop). Meant for debugging, not high-throughput streams.
+- **Disable:** `ROADGUARD_FLAG_INSPECT_MODE=false` (default), then restart the backend.
+
+</details>
+
+<details>
+<summary><b>2 · Probable cause</b> &nbsp;<code>ROADGUARD_FLAG_PROBABLE_CAUSE</code></summary>
+
+- **How it works:** A deterministic lookup table ([`causes.py`](backend/app/detection/causes.py)) infers likely patterns (rear-end, side-impact, head-on, sudden stop, spin-out) from track velocities, headings, and fired rules. Ambiguous signals return `Undetermined`.
+- **Limitations:** **These tags are geometric heuristics, not an accident-investigation finding or fault attribution.** Box jitter or occlusion can misjudge vehicle orientation.
+- **Disable:** `ROADGUARD_FLAG_PROBABLE_CAUSE=false` (default).
+
+</details>
+
+<details>
+<summary><b>3 · Near-miss detection</b> &nbsp;<code>ROADGUARD_FLAG_NEAR_MISS</code></summary>
+
+- **How it works:** Tracks close calls inside a configurable sub-accident score band (`near_miss_min_score`..`near_miss_max_score`, `near_miss_persistence_frames`) with separate cooldown tracking.
+- **Limitations:** Near-misses are **strictly separate from confirmed accidents**. They are excluded from confirmed totals, cannot be marked `confirmed` (`HTTP 409`), and **never trigger Telegram or Discord alerts**.
+- **Disable:** `ROADGUARD_FLAG_NEAR_MISS=false` (default).
+
+</details>
+
+<details>
+<summary><b>4 · DBSCAN hotspot clustering</b> &nbsp;<code>ROADGUARD_FLAG_DBSCAN_CLUSTERING</code></summary>
+
+- **How it works:** Clusters incidents that have real coordinates using Haversine distance (`dbscan_eps_meters`, `dbscan_min_samples`), lists noise points separately, excludes near-misses unless toggled, and falls back to coarse grid grouping below `dbscan_min_incidents`.
+- **Limitations:** Clusters are **statistical groupings**, sensitive to `eps_meters` and missing coordinates. Unlocated incidents stay in `Not on the map`.
+- **Disable:** `ROADGUARD_FLAG_DBSCAN_CLUSTERING=false` (default).
+
+</details>
+
+<details>
+<summary><b>5 · Discord webhook alerts</b> &nbsp;<code>ROADGUARD_FLAG_DISCORD_ALERTS</code></summary>
+
+- **How it works:** Sends incident summaries and snapshots ([`discord.py`](backend/app/utils/discord.py)) through a bounded background queue with timeouts, retries, `429` backoff, and masked URLs (`DISCORD_WEBHOOK_URL` is env-only).
+- **Limitations:** Needs outbound HTTPS and an active webhook. Excess burst alerts are dropped if the queue cap is exceeded, and the failure is logged.
+- **Disable:** `ROADGUARD_FLAG_DISCORD_ALERTS=false` (default) or toggle OFF in Settings.
+
+</details>
+
+<details>
+<summary><b>6 · Dual-detector fusion</b> &nbsp;<code>ROADGUARD_FLAG_DUAL_DETECTOR</code></summary>
+
+- **How it works:** Optionally loads a fine-tuned accident model (`data/models/accident_best.pt` or `ROADGUARD_FINETUNED_MODEL_PATH`) beside YOLOv8n and blends confidences (`dual_detector_weight`).
+- **Limitations:** Subject to **domain shift** when trained on foreign, dashcam, or internet crash images rather than target CCTV angles. Falls back to single-detector mode (`single_fallback`) if weights are missing or corrupt.
+- **Disable:** `ROADGUARD_FLAG_DUAL_DETECTOR=false` (default).
+
+</details>
+
+<details>
+<summary><b>7 · Per-camera speed calibration</b> &nbsp;<code>ROADGUARD_FLAG_SPEED_CALIBRATION</code></summary>
+
+- **How it works:** Converts pixel motion using a 2-point real-world distance or a 4-point planar homography ([`calibration.py`](backend/app/detection/calibration.py)), rejecting collinear or degenerate geometry.
+- **Limitations:** Speed is always **estimated** and labeled *"Estimated speed (+/- error), valid near the calibrated area only"*. Camera shake, lens distortion, parallax, and motion outside the calibrated zone reduce accuracy. Uncalibrated cameras show `Not available`.
+- **Disable:** `ROADGUARD_FLAG_SPEED_CALIBRATION=false` (default).
+
+</details>
+
+<details>
+<summary><b>8 · ANPR &amp; privacy controls</b> &nbsp;<code>ROADGUARD_FLAG_ANPR_PRIVACY</code></summary>
+
+- **How it works:** Runs **only on operator-confirmed real accidents** ([`anpr.py`](backend/app/detection/anpr.py)), validates Indian plate formats (`AA00AA0000` and BH series), and supports manual purge, retention auto-purge (`anpr_retention_days`), masked CSV/PDF exports, and audit logging.
+- **Limitations:** OCR can be wrong or return `Not available` under low resolution, motion blur, night glare, oblique angles, or when optional OCR packages (`easyocr` / `paddleocr`) are not installed.
+- **Disable:** `ROADGUARD_FLAG_ANPR_PRIVACY=false` (default), or disable `anpr_enabled` in Settings and click **Purge all stored plates**.
+
+</details>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Tech stack
+
+<div align="center">
+  <img src="https://skillicons.dev/icons?i=python,fastapi,react,ts,vite,tailwind,sqlite,opencv,pytorch,docker,vercel,git,github" alt="Tech stack icons" />
+</div>
+
+<br/>
+
+Detection uses **Ultralytics YOLOv8n**. Reports use **ReportLab**, maps use **Leaflet**, charts use **Recharts**, and clips are encoded with the bundled **ffmpeg** from `imageio-ffmpeg`. See the full [third-party list](#license).
+
+## Quick start
+
+**Prerequisites:** Python `3.10–3.12`, Node.js `18+` (20 LTS recommended), npm `9+`, about 2 GB free disk space. The first real upload downloads `yolov8n.pt` (~6 MB) automatically.
+
+<details open>
+<summary><b>🪟 Windows (PowerShell)</b></summary>
+
+**Terminal 1: backend** (`http://127.0.0.1:8000`)
+```powershell
 cd backend
-
-# Create and activate a virtual environment
 python -m venv venv
-# Linux / macOS:
-source venv/bin/activate
-# Windows (PowerShell):
 venv\Scripts\Activate.ps1
-
-# Install dependencies and apply additive SQLite migrations
 pip install -r requirements.txt
 python -m app.db.migrate
-
-# (Optional) Configure Telegram bot env vars (or set them later in Settings)
-cp .env.example .env
-
-# Start API server (port 8000)
+copy .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Interactive API docs are available at **http://localhost:8000/docs**.
+**Terminal 2: frontend** (`http://localhost:5173`)
+```powershell
+cd frontend
+npm install
+npm run dev
+```
 
-### Frontend (React + TypeScript + Vite + Tailwind)
+</details>
 
-Open a **second terminal** while the backend stays running:
+<details>
+<summary><b>🐧 Linux / macOS (Bash)</b></summary>
 
+**Terminal 1: backend** (`http://127.0.0.1:8000`)
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python -m app.db.migrate
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+**Terminal 2: frontend** (`http://localhost:5173`)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** (Vite proxies `/api`, `/media`, and `/ws` to `http://localhost:8000`).
+</details>
 
-### Production build (client + SSR landing prerender)
+<details>
+<summary><b>🐳 Docker (backend image, port 7860)</b></summary>
 
 ```bash
-cd frontend
-npm run build
-npm run preview
+cd backend
+docker build -t roadguard-backend .
+docker run -p 8000:7860 --env-file .env roadguard-backend
 ```
 
----
+Open `http://127.0.0.1:8000/docs`.
 
-## 3. Architecture
+</details>
+
+- **Web UI:** `http://localhost:5173`. Vite proxies `/api`, `/media`, and `/ws` to `http://localhost:8000` ([`vite.config.ts`](frontend/vite.config.ts)).
+- **OpenAPI docs:** `http://127.0.0.1:8000/docs`
+
+## Configuration
+
+Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. **Never commit real credentials.**
+
+<details>
+<summary><b>All environment variables and defaults</b></summary>
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///.../backend/roadguard.db` | Optional SQLAlchemy URL (supports PostgreSQL; `postgres://` normalized) |
+| `CORS_ORIGINS` / `ALLOWED_ORIGINS` | `*` (if unset) | Comma-separated allowed browser origins for cross-origin deployments |
+| `ROADGUARD_DATA_DIR` | `data/` (`/app/data` in Docker) | Storage root for uploads, snapshots, clips, tracks, reports |
+| `ROADGUARD_DB_PATH` | `backend/roadguard.db` | Local SQLite path when `DATABASE_URL` is SQLite/unset |
+| `TELEGRAM_BOT_TOKEN` | `""` | `@BotFather` bot token (env or Settings DB) |
+| `TELEGRAM_CHAT_ID` | `""` | Destination Telegram chat/account ID |
+| `TELEGRAM_API_BASE` | `https://api.telegram.org` | Optional Bot API base URL override (local testing) |
+| `DISCORD_WEBHOOK_URL` | `""` | Discord channel webhook URL (env-only; never saved to DB or sent to the UI) |
+| `ROADGUARD_FINETUNED_MODEL_PATH` | `data/models/accident_best.pt` | Custom YOLO weights when `ROADGUARD_FLAG_DUAL_DETECTOR=true` |
+| `ROADGUARD_PLATE_MODEL_PATH` | `data/models/plate_best.pt` | Plate YOLO weights when `ROADGUARD_FLAG_ANPR_PRIVACY=true` |
+| `ROADGUARD_FLAG_*` (8 flags) | `false` | See [Phase 10 feature flags](#phase-10-feature-flags) |
+| `VITE_API_BASE_URL` | `""` | Frontend build-time backend origin for split Vercel deployment |
+
+</details>
+
+## Alerts setup
+
+> [!WARNING]
+> **Secret safety:** never commit `backend/.env` or paste tokens or webhook URLs into issues, screenshots, logs, or chats. If a secret is exposed, revoke it immediately and create a new one.
+
+<details>
+<summary><b>📨 Telegram (free)</b></summary>
+
+1. Message **`@BotFather`**, run `/newbot`, and save the token as `TELEGRAM_BOT_TOKEN=` in `backend/.env`. If a token was ever leaked, send `/revoke` to `@BotFather` first.
+2. **Important:** `TELEGRAM_CHAT_ID` is **your own Telegram user or group chat ID**, **not** the digits before `:` in the bot token.
+3. Open your bot, press **Start**, send `hi`, then from the repo root run:
+   ```bash
+   python scripts/telegram_find_chat_id.py
+   python scripts/telegram_find_chat_id.py --write
+   ```
+4. Verify text and snapshot delivery through the app's real send path:
+   ```bash
+   python scripts/send_telegram_test.py
+   ```
+5. In the web UI (`/settings`), enable **Send Telegram alerts when incidents are detected** and click **Save settings**.
+
+</details>
+
+<details>
+<summary><b>💬 Discord webhook (requires flag ON)</b></summary>
+
+1. In Discord: channel → **Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL**.
+2. Set in `backend/.env`:
+   ```ini
+   ROADGUARD_FLAG_DISCORD_ALERTS=true
+   DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/<id>/<token>
+   ```
+3. Restart the backend, enable **Send Discord alerts when incidents are detected** in `/settings`, and click **Send test Discord alert**.
+
+</details>
+
+## Privacy and ethics
+
+- **Data minimization:** plate strings from ANPR are personal data. ANPR is disabled by default.
+- **Confirmed-only OCR:** it runs only after a human confirms a real accident, never on pending alerts, false alarms, or near-misses.
+- **Alert exclusion and masking:** plates are excluded from Telegram and Discord alerts by default (`anpr_include_in_alerts=false`) and masked in CSV/PDF exports.
+- **Retention, purge, audit:** operators can purge one or all plates (`DELETE /api/incidents/{id}/plate`, `POST /api/anpr/purge`) or rely on `anpr_retention_days`. Every ANPR detection and purge is logged in `action_history`.
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Training pipeline
+
+An isolated, leakage-guarded YOLO training pipeline lives in [`training/`](training/README.md), with a free GPU notebook ([`colab_train.ipynb`](training/colab_train.ipynb)). CPU is only for the [`smoke_test.py`](training/smoke_test.py). Train real epochs on a free Colab or Kaggle GPU. The pipeline never touches the running app until you place a `.pt` file at the model path.
+
+<details>
+<summary><b>Dataset license and attribution table</b> (see <a href="training/DATASETS.md"><code>training/DATASETS.md</code></a>)</summary>
+
+| Dataset | Source | License | Status | Attribution |
+|---|---|---|---|---|
+| `cctv-accident` | [Roboflow Universe](https://universe.roboflow.com/tammy/cctv-accident) | **CC BY 4.0** | Included (CCTV priority) | `tammy`, *"cctv-accident Dataset"*, Roboflow Universe (CC BY 4.0) |
+| `AccidentDetection-9k` | [Mendeley Data](https://data.mendeley.com/datasets/4x5my8gbcs/2) | **CC BY 4.0** | Included | Mendeley Data record `4x5my8gbcs/2` (CC BY 4.0) |
+| `ACCIDENT benchmark` (`picekl/accident`) | [Kaggle](https://www.kaggle.com/datasets/picekl/accident) | **CC BY-NC-SA 4.0** | Excluded by default (NC-SA) | Non-commercial research only if manually opted in (`picekl`, Kaggle, CC BY-NC-SA 4.0) |
+| `carcrashdetection` | [Roboflow Universe](https://universe.roboflow.com/blue-cisv7/carcrashdetection-nz7ce) | Unverified | **Excluded until verified** | None |
+| `Accident detection model hol9j` | [Roboflow Universe](https://universe.roboflow.com/projeto-omcyg/accident-detection-model-hol9j) | Unverified | **Excluded until verified** | None |
+| `Accident detection model` (`snegha`) | [Roboflow Universe](https://universe.roboflow.com/snegha/accident-detection-model-ndiln) | Unverified | **Excluded until verified** | None |
+| `Synthetic accident videos` | [Kaggle](https://www.kaggle.com/datasets/mehwishtahir722/synthetic-dataset-for-accident-detection) | Unspecified | Smoke-test only, never for metrics | None |
+
+**Limitation:** most public accident data is foreign, dashcam, or internet imagery. A model fine-tuned on it can lose accuracy on Indian CCTV angles, lighting, and traffic (domain shift).
+
+</details>
+
+## Testing and evaluation
+
+| Check | Command | Output |
+|---|---|---|
+| **Backend tests** | `cd backend && python -m pytest tests -q` | Uses an isolated temporary DB (`tests/conftest.py`), never `roadguard.db` |
+| **Frontend tests, types, build** | `cd frontend && npm test && npm run typecheck && npm run build` | Vitest (`28` files / `385` tests at last check), `tsc --noEmit`, Vite build to `frontend/dist/` |
+| **CPU benchmark (1200 synthetic frames)** | `python backend/scripts/benchmark.py` | Stdout comparison: `211.24 ms` baseline vs `272.96 ms` inspect-mode ON (author's laptop) |
+| **Offline labelled-video evaluation** | `cd backend && python evaluate.py --dataset-dir ../data/eval_dataset --split test` | Writes `data/evaluation/latest.json` (`rules_only`, `rules_plus_near_miss`, `rules_plus_finetuned`) |
+
+> [!NOTE]
+> **Measured metrics:** real-world held-out Precision / Recall / F1 in `data/evaluation/latest.json` is currently **Not measured** (no labelled local video dataset evaluated yet). [`docs/eval_results.json`](docs/eval_results.json) holds a legacy 7-scenario synthetic sanity fixture only and is not served by the API.
+
+## Deployment
 
 ```mermaid
 flowchart LR
-    SRC["Sources: Video Upload / Webcam / Simulated Demo"] --> DEC["OpenCV + YOLOv8n (CPU)"]
-    DEC --> TRK["Centroid + IoU Tracker"]
-    TRK --> SIG["Multi-Signal Rule Engine (4 rules, persistence N, cooldown, min >= 2 signals)"]
-    SIG --> EVD["Evidence Recorder (Annotated JPEG + ~10s H.264 MP4)"]
-    SIG --> DB["FastAPI + SQLite (WAL, versioned migrations, action_history)"]
-    EVD --> DB
-    DB --> WS["WebSocket Streams (/ws/jobs/{id}, /ws/webcam)"]
-    DB --> API["REST API (Overview, Incidents, Map, Analytics, Reports, Config)"]
-    DB --> TG["Telegram Bot API (optional free alerts)"]
-    WS --> UI["React Dashboard (Live Review -> Confirm / False Alarm / Unverified)"]
-    API --> UI
+    U["Browser"] --> V["Vercel: React frontend"]
+    V -->|"VITE_API_BASE_URL"| B["Backend: Hugging Face Spaces (Docker CPU) or laptop + Cloudflare Tunnel"]
+    B --> D[("SQLite or Postgres via DATABASE_URL")]
+    B --> A["Telegram / Discord"]
 ```
 
-Key design principles:
-- **Explainable 0–100 rule score (not a probability):** `collision_overlap` (45), `sudden_speed_drop` (25), `stopped_after_high_speed` (25), `abrupt_direction_change` (15), clamped to 100.
-- **Human-in-the-loop safety:** expired review countdowns transition to **`Unverified`**, never auto-confirmed.
-- **Honesty:** unmeasurable values return `null` (`"Not available"` + reason in the UI), coordinates are never guessed (`"Not on the map"` list), and simulated demos carry a visible **`Sample data`** badge.
+- **Frontend → Vercel:** [`frontend/vercel.json`](frontend/vercel.json) (Root Directory = `frontend`, SPA rewrites). Set `VITE_API_BASE_URL` to your backend HTTPS origin.
+- **Backend → Hugging Face Spaces (Docker CPU):** [`backend/Dockerfile`](backend/Dockerfile) exposes port `7860`, runs as non-root UID `1000`, and defines a `HEALTHCHECK` on `/api/health`.
+- **Backend fallback → laptop + Cloudflare Tunnel:** run `uvicorn app.main:app --host 127.0.0.1 --port 8000` with `CORS_ORIGINS=https://your-app.vercel.app`, then `cloudflared tunnel --url http://127.0.0.1:8000`.
 
-See [docs/architecture.md](docs/architecture.md) for the full folder tree and module breakdown.
+<details>
+<summary><b>Why the backend cannot run on Vercel</b></summary>
 
----
+- **Bundle size:** PyTorch + OpenCV + Ultralytics exceed serverless function size limits.
+- **Timeouts:** video decoding, frame extraction, and `ffmpeg` H.264 encoding exceed short request timeouts.
+- **Workers and WebSockets:** analysis uses a persistent in-process worker pool and stateful `/ws/*` connections.
+- **Persistent disk:** uploads, snapshots, clips, tracks, and SQLite state need durable storage. On free Hugging Face Spaces, expect cold starts, throttled CPU, and an ephemeral filesystem, so use a PostgreSQL `DATABASE_URL`.
 
-## 4. Download test clips & pre-demo checklist
+</details>
 
-Download and validate 3 free, open-license test clips into `data/sample_videos/`:
+Full guide: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-```bash
-cd backend
-python scripts/download_test_clips.py
-# Or start with only the ~0.3 MB Ultralytics traffic clip:
-python scripts/download_test_clips.py --small-only
-# Re-verify existing clips without downloading:
-python scripts/download_test_clips.py --verify-only
+## Troubleshooting
+
+<details>
+<summary><b>Windows: "An Application Control policy has blocked this file" (PyTorch)</b></summary>
+
+Windows 11 **Smart App Control** can block unsigned native `.pyd` / `.dll` files inside `torch` and `torchvision`.
+
+1. Check its state:
+   ```powershell
+   Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState
+   ```
+   `1` = enforcement, `2` = evaluation, `0` = off.
+2. **Warning:** turning Smart App Control **Off** is **one-way**. Windows will not let you re-enable it without a clean reinstall.
+3. **Safer alternatives:** run the backend in **WSL2 (Ubuntu)**, or in **Docker** with [`backend/Dockerfile`](backend/Dockerfile).
+
+</details>
+
+<details>
+<summary><b>Telegram: empty chat ID, no alert on upload, .env not reloaded</b></summary>
+
+- **`telegram_find_chat_id.py` finds no updates:** open your bot, press **Start**, and send a message first.
+- **Wrong chat ID:** it must be your own chat ID, not the number before `:` in the bot token (Telegram returns `can't send messages to the bot`).
+- **Edited `.env` after starting:** restart `uvicorn`. Startup variables such as `ROADGUARD_DATA_DIR`, `CORS_ORIGINS`, and `DATABASE_URL` are read once.
+- **No alert on upload:** check that **Send Telegram alerts when incidents are detected** is enabled and saved in `/settings`. Near-misses never alert.
+
+</details>
+
+<details>
+<summary><b>CORS errors in split Vercel / tunnel setups</b></summary>
+
+- Set `CORS_ORIGINS` on the backend to your exact frontend origin(s), comma-separated, no trailing slash:
+  ```ini
+  CORS_ORIGINS=https://your-app.vercel.app,http://localhost:5173
+  ```
+- Set `VITE_API_BASE_URL` on Vercel to your backend HTTPS origin (no trailing slash).
+
+</details>
+
+<details>
+<summary><b>Clips, WebSockets, ports, model download</b></summary>
+
+- **Clips won't play:** check `/api/system/health` (`clips_playable_in_browser.available`). Install `imageio-ffmpeg` or system `ffmpeg` so clips re-encode to H.264.
+- **WebSockets fail immediately:** make sure `uvicorn[standard]` and `websockets` from `backend/requirements.txt` are installed.
+- **Port `8000` or `5173` in use:** change `--port` and update `server.proxy` in `frontend/vite.config.ts`.
+- **First upload pauses:** `yolov8n.pt` (~6 MB) downloads once, then works offline.
+
+</details>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+## Project structure
+
+```text
+roadguard-ai/
+├── assets/                 # Animated SVGs (hero, pipeline, divider) and screenshots
+├── backend/
+│   ├── app/                # FastAPI routers, detection engine, DB models/migrations, services, utils
+│   ├── scripts/            # benchmark.py, download_test_clips.py, evaluate_on_labeled_videos.py
+│   ├── tests/              # Pytest unit, migration, API, and WebSocket suites
+│   ├── .env.example        # Backend environment template
+│   ├── Dockerfile          # CPU Hugging Face Spaces / Docker image (port 7860)
+│   ├── evaluate.py         # Labelled-video evaluator -> data/evaluation/latest.json
+│   └── requirements.txt
+├── docs/
+│   ├── screenshots/        # Synthetic UI captures
+│   ├── architecture.md
+│   ├── DEPLOYMENT.md
+│   └── WHATS_NEW_AND_VIVA.md
+├── frontend/
+│   ├── public/
+│   ├── scripts/            # Build prerender helper
+│   ├── src/                # React + TypeScript pages, components, hooks, tests
+│   ├── package.json
+│   └── vercel.json
+├── scripts/
+│   ├── send_telegram_test.py
+│   └── telegram_find_chat_id.py
+├── training/               # Isolated YOLO training pipeline (see training/README.md)
+├── .env.example
+├── INTEGRATION_MAP.md
+├── LICENSE                 # MIT, Copyright (c) 2026 Meet Adraja
+├── PROGRESS.md
+└── README.md
 ```
 
-Follow [docs/demo-checklist.md](docs/demo-checklist.md) to verify each clip end-to-end before a live demo or viva.
+## Roadmap
 
----
+| Part | Phase | Scope | Status | Git tag | Date |
+|:-:|:-:|---|:-:|---|---|
+| P1 | 10 | Inspect mode + 8 feature flags | ✅ DONE | `p1-baseline-bench` | 2026-12-22 |
+| P2 | 12 | Probable cause + near-miss | ✅ DONE | `p2-cause-near-miss` | 2026-12-22 |
+| P3 | 14 | DBSCAN hotspot clustering | ✅ DONE | `p3-dbscan-hotspots` | 2026-12-22 |
+| P4 | 15 | Discord + Telegram alerts | ✅ DONE | `p4-discord-alerts` | 2026-12-22 |
+| P5 | 11 | Dual-detector fusion | ✅ DONE | `p5-dual-detector` | 2026-12-22 |
+| P6 | 13 | Per-camera speed calibration | ✅ DONE | `p6-speed-calibration` | 2026-12-22 |
+| P7 | 11b | Isolated YOLO training pipeline | ✅ DONE | `p7-training-pipeline` | 2026-12-22 |
+| P8 | 16 | ANPR + privacy controls | ✅ DONE | `p8-anpr-privacy` | 2026-12-22 |
+| P9 | 17+18 | Docs, `evaluate.py`, Vercel + Docker deploy | ✅ DONE | `p9-docs-eval-deploy` | 2026-12-22 |
 
-## 5. Screenshots
+Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
-Current UI captures live in [docs/screenshots/](docs/screenshots/README.md):
-- App shell (dark/light, global search, mobile drawer): `phase3-shell-dark.png`, `phase3-shell-light.png`, `phase3-global-search.png`, `phase3-mobile-drawer.png`
-- Live monitoring, alert countdown, webcam, overview: `phase4-live-review.png`, `phase4-alert-countdown.png`, `phase4-webcam.png`, `phase4-overview.png`
+## Screenshots
 
-> **Note:** The screenshots currently in `docs/screenshots/` were captured using synthetic test clips and Chromium's fake camera. After running the real test clips on your machine via [docs/demo-checklist.md](docs/demo-checklist.md), replace them with captures from real footage (including `/map`, `/analytics`, `/reports`, and `/settings`).
+Existing synthetic-clip UI captures are in [`docs/screenshots/`](docs/screenshots/README.md). To show real footage here, add these files to `assets/` and uncomment the gallery below:
 
----
+`dashboard.png` · `live-monitoring.png` · `incidents.png` · `incident-map.png` · `analytics.png` · `settings.png`
 
-## 6. Testing & offline evaluation
+<!--
+<table>
+  <tr>
+    <td><img src="assets/dashboard.png" alt="Dashboard" /></td>
+    <td><img src="assets/live-monitoring.png" alt="Live monitoring" /></td>
+    <td><img src="assets/incidents.png" alt="Incidents" /></td>
+  </tr>
+  <tr>
+    <td><img src="assets/incident-map.png" alt="Incident map" /></td>
+    <td><img src="assets/analytics.png" alt="Analytics" /></td>
+    <td><img src="assets/settings.png" alt="Settings" /></td>
+  </tr>
+</table>
+-->
 
-### Backend test suite
+## Contributing
 
-```bash
-cd backend
-pip install -r requirements-dev.txt
-python -m pytest tests -q
-```
+1. Fork the repo and create a branch.
+2. Keep new capabilities optional, flag-gated, and OFF by default.
+3. Run `python -m pytest tests -q` (backend) and `npm test && npm run typecheck` (frontend) before opening a PR.
+4. Never commit `.env`, databases, tokens, or webhook URLs.
 
-Tests automatically isolate `ROADGUARD_DATA_DIR` and `ROADGUARD_DB_PATH` to a temporary directory (`tests/conftest.py`) and never touch your real `roadguard.db`.
+## License
 
-### Frontend test suite, typecheck & build
+This project's original source code is licensed under the **[MIT License](./LICENSE)**. Copyright (c) 2026 Meet Adraja.
 
-```bash
-cd frontend
-npm test
-npm run typecheck
-npm run build
-```
+> [!CAUTION]
+> **License notes:** the MIT License covers **only this project's own code**. Third-party dependencies carry their own licenses. In particular, **`ultralytics` (`8.3.0`) is licensed under `AGPL-3.0`**, the pretrained **`yolov8n.pt` weights** carry Ultralytics' own terms, and **`react-leaflet` (`4.2.1`) uses `Hippocratic-2.1`**. Anyone redistributing, modifying, or publicly hosting this software should review those upstream terms independently.
 
-Frontend tests intentionally run in `TZ=Asia/Kolkata` (`src/test/setup.ts`) so UTC-to-local conversion bugs fail loudly.
+<details>
+<summary><b>Third-party software inventory (verified from installed package metadata)</b></summary>
 
-### Offline labelled evaluation (`evaluate.py`)
+| Package | Role | License |
+|---|---|---|
+| `fastapi` (`0.115.0`) | Backend REST and WebSocket framework | MIT |
+| `uvicorn` (`0.30.6` pinned / `0.32.0` installed) | ASGI server | BSD-3-Clause |
+| `pydantic` (`2.9.2` pinned / `2.13.4` installed) | Schema validation | MIT |
+| `sqlalchemy` (`2.0.35` pinned / `2.0.49` installed) | ORM and SQL toolkit | MIT |
+| `python-multipart` (`0.0.9` pinned / `0.0.12` installed) | Multipart upload parsing | Apache-2.0 |
+| `opencv-python-headless` (`4.10.0.84` pinned / `4.11.0.86` installed) | Frame decoding, resizing, drawing, perspective math | Apache-2.0 |
+| `ultralytics` (`8.3.0`) | YOLOv8 detection and weights loader | **AGPL-3.0** |
+| `numpy` (`1.26.4`) | Array operations | BSD-3-Clause *(wheel bundles OpenBLAS/GCC helper libs)* |
+| `requests` (`2.32.3` pinned / `2.32.5` installed) | Telegram and Discord HTTP delivery | Apache-2.0 |
+| `reportlab` (`4.2.5` pinned / `5.0.0` installed) | PDF reports | BSD |
+| `python-dotenv` (`1.0.1`) | `.env` loader | BSD-3-Clause |
+| `websockets` (`13.1` pinned / `16.1` installed) | WebSocket transport | BSD-3-Clause |
+| `imageio-ffmpeg` (`0.5.1` pinned / `0.6.0` installed) | Bundled `ffmpeg` wrapper for H.264 clips | BSD-2-Clause *(bundled `ffmpeg` carries its own FFmpeg license)* |
+| `psutil` (`6.0.0` pinned / `7.2.2` installed) | CPU usage telemetry | BSD-3-Clause |
+| `react` / `react-dom` (`^18.3.1`) | UI library | MIT |
+| `react-router-dom` (`^6.26.2`) | Client routing | MIT |
+| `framer-motion` (`^11.5.4`) | UI motion | MIT |
+| `recharts` (`^2.12.7`) | Analytics charts | MIT |
+| `leaflet` (`^1.9.4`) | Map engine | BSD-2-Clause |
+| `leaflet.heat` (`^0.2.0`) | Heatmap layer (`LICENSE` verified) | BSD-2-Clause |
+| `react-leaflet` (`^4.2.1`) | React bindings for Leaflet | **Hippocratic-2.1** |
+| `react-leaflet-cluster` (`^2.1.0`) | Marker clustering (`LICENSE` verified) | MIT |
+| `lucide-react` (`^0.445.0`) | Icon set | ISC |
+| `clsx` (`^2.1.1`) | Class helper | MIT |
+| `@fontsource-variable/inter` (`^5.3.2`) | Local UI font | OFL-1.1 |
+| `tailwindcss` (`^3.4.10`) / `vite` (`^5.4.5`) / `vitest` (`^2.1.9`) | Styling, bundler, test runner | MIT |
+| `typescript` (`^5.6.2`) | Type checking | Apache-2.0 |
+| `easyocr` / `paddleocr` *(optional ANPR runtime)* | Optional plate OCR engine | **Unverified** *(not installed locally)* |
 
-Place labelled clips into `<dataset_dir>/accident/` and `<dataset_dir>/normal/` (or under `<dataset_dir>/test/{accident,normal}` with `--split test` for a held-out split), then run:
+</details>
 
-```bash
-cd backend
-python evaluate.py --dataset-dir ../data/eval_dataset --split test --dataset-name "My-Eval-Set"
-```
+<img src="assets/divider.svg" width="100%" alt="" />
 
-This prints **Accuracy**, **Precision**, **Recall**, **F1 score**, **Confusion matrix**, **False alarms per hour**, and a per-mode breakdown (`rules_only`, `rules_plus_near_miss`, and `rules_plus_finetuned`), writing `data/evaluation/latest.json` (read live by **Overview** and **Analytics**).
+<div align="center">
 
-If you do not have a fine-tuned model yet, `rules_plus_finetuned` reports `"Not available"` and points to the Roboflow / Kaggle training workflow. To train custom weights cleanly without data leakage (and on a free Colab/Kaggle GPU — laptop CPU training is impractical), see [`training/README.md`](training/README.md) and pass `--fine-tuned-model path/to/best.pt`.
+<a href="https://star-history.com/#adrajameet7805/RoadGuard-AI&Date">
+  <img src="https://api.star-history.com/svg?repos=adrajameet7805/RoadGuard-AI&amp;type=Date" alt="Star history chart" width="640" />
+</a>
 
----
+<br/><br/>
 
-## 7. Optional feature flags & deployment
+<h3>Built by <a href="https://github.com/adrajameet7805">Meet Adraja</a></h3>
+<p>If RoadGuard AI helped you, please star the <a href="https://github.com/adrajameet7805/RoadGuard-AI">repo</a> ⭐</p>
 
-- **Feature flags:** All 8 experimental flags (`ROADGUARD_FLAG_*`) default to `false`. Inspect active flags via `GET /api/flags` or on the Settings page, and enable them only in `backend/.env` or your host environment variables (see [`.env.example`](.env.example)).
-- **Cloud / hybrid deployment:**
-  - **Frontend on Vercel:** [`frontend/vercel.json`](frontend/vercel.json) + `VITE_API_BASE_URL` pointing to your backend URL.
-  - **Backend on Hugging Face Spaces:** [`backend/Dockerfile`](backend/Dockerfile) (CPU, port `7860`, health check on `/api/health`) + `CORS_ORIGINS` and optional `DATABASE_URL` (PostgreSQL recommended for persistence on free ephemeral containers).
-  - **Laptop + Cloudflare Tunnel fallback:** run the backend locally (`uvicorn app.main:app --port 8000`) and expose it over HTTPS/WSS with `cloudflared tunnel --url http://localhost:8000`.
-  - Full step-by-step setup & honest limitations: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+<a href="#top">↑ Back to top</a>
 
----
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0284c7,50:1e293b,100:0f172a&height=110&section=footer" alt="Footer wave" width="100%" />
 
-## 8. Troubleshooting
-
-| Issue | Cause & Fix |
-|---|---|
-| **Evidence clips don't play in browser** | OpenCV's default `.mp4` codec (`mp4v`) is not playable in many browsers. RoadGuard AI uses `ffmpeg` (bundled via `imageio-ffmpeg`) to re-encode clips to H.264. Check `/api/system/health` (`clips_playable_in_browser.available`). If `false`, reinstall `imageio-ffmpeg==0.5.1` or install system `ffmpeg` on `PATH`. |
-| **WebSocket `/ws/jobs/{id}` or `/ws/webcam` fails or disconnects immediately** | Plain `uvicorn` without WebSocket extras silently rejects WS upgrades. Install `uvicorn[standard]==0.30.6` and `websockets==13.1` (both in `requirements.txt`). |
-| **`npm run build` or Vite fails on Node version** | Use **Node.js 18+** (Node 20 LTS recommended; tested on Node 24 as well). Run `node --version` to check. |
-| **Port 8000 or 5173 already in use** | Stop the conflicting process or change ports: `uvicorn app.main:app --port 8001` and update the proxy target in `frontend/vite.config.ts` (`server.proxy`). Ensure the backend on port 8000 is started before opening `http://localhost:5173`. |
-| **First upload hangs on model load** | `yolov8n.pt` (~6 MB) downloads from Ultralytics on first real run (`ultralytics` installed). Ensure internet access for the first run; subsequent runs use the local cache offline. |
-| **Zero accidents detected on normal driving clips** | Expected behaviour — ordinary traffic should produce 0 alerts. Use a collision clip or the simulated demo (`Live Monitoring -> Simulated demo`) to verify alerting, or check [docs/demo-checklist.md](docs/demo-checklist.md). |
+</div>
