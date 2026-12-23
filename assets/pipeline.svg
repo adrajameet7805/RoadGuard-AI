@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 210" width="1260" height="210" role="img" aria-label="Animated pipeline: source, detector, tracker, rules, evidence, delivery">
+  <rect width="1260" height="210" rx="20" fill="#0b1220"/>
+
+  <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+
+    <!-- Connectors -->
+    <g stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 6" opacity="0.8">
+      <line x1="206" y1="106" x2="238" y2="106"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="1s" repeatCount="indefinite"/></line>
+      <line x1="410" y1="106" x2="442" y2="106"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="1s" repeatCount="indefinite"/></line>
+      <line x1="614" y1="106" x2="646" y2="106"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="1s" repeatCount="indefinite"/></line>
+      <line x1="818" y1="106" x2="850" y2="106"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="1s" repeatCount="indefinite"/></line>
+      <line x1="1022" y1="106" x2="1054" y2="106"><animate attributeName="stroke-dashoffset" from="0" to="-24" dur="1s" repeatCount="indefinite"/></line>
+    </g>
+
+    <!-- Travelling dots -->
+    <g fill="#38bdf8">
+      <circle r="4"><animateMotion path="M 206 106 L 238 106" dur="1.2s" begin="0s" repeatCount="indefinite"/></circle>
+      <circle r="4"><animateMotion path="M 410 106 L 442 106" dur="1.2s" begin="0.8s" repeatCount="indefinite"/></circle>
+      <circle r="4"><animateMotion path="M 614 106 L 646 106" dur="1.2s" begin="1.6s" repeatCount="indefinite"/></circle>
+      <circle r="4"><animateMotion path="M 818 106 L 850 106" dur="1.2s" begin="2.4s" repeatCount="indefinite"/></circle>
+      <circle r="4"><animateMotion path="M 1022 106 L 1054 106" dur="1.2s" begin="3.2s" repeatCount="indefinite"/></circle>
+    </g>
+
+    <!-- Node 01 -->
+    <g transform="translate(38 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">01</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="0s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Source</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">Upload · Webcam · Demo</text>
+    </g>
+
+    <!-- Node 02 -->
+    <g transform="translate(242 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">02</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="0.8s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Detector</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">YOLOv8n road classes</text>
+    </g>
+
+    <!-- Node 03 -->
+    <g transform="translate(446 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">03</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="1.6s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Tracker</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">Centroid + IoU, speed</text>
+    </g>
+
+    <!-- Node 04 -->
+    <g transform="translate(650 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">04</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="2.4s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Rules</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">4 rules · persistence</text>
+    </g>
+
+    <!-- Node 05 -->
+    <g transform="translate(854 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">05</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="3.2s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Evidence</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">Snapshot + 10s clip + DB</text>
+    </g>
+
+    <!-- Node 06 -->
+    <g transform="translate(1058 64)">
+      <text x="0" y="-12" text-anchor="start" font-size="13" font-weight="700" fill="#38bdf8">06</text>
+      <rect width="164" height="84" rx="14" fill="#111c31" stroke="#1f3350" stroke-width="2">
+        <animate attributeName="stroke" values="#1f3350;#38bdf8;#1f3350;#1f3350" keyTimes="0;0.08;0.25;1" dur="4.8s" begin="4s" repeatCount="indefinite"/>
+      </rect>
+      <text x="82" y="36" font-size="17" font-weight="700" fill="#f1f5f9">Delivery</text>
+      <text x="82" y="60" font-size="12" fill="#94a3b8">Review · Alerts · Maps</text>
+    </g>
+
+    <text x="630" y="184" font-size="13" fill="#64748b">Every stage is deterministic and inspectable. No opaque probability.</text>
+  </g>
+</svg>
