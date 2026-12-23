@@ -1,8 +1,16 @@
+import { getAccessToken, getAuthTicket, isAuthEnabledFlag, notifyUnauthorized } from "./auth";
+
 // Empty when served behind Vite proxy (dev) or a single-origin reverse proxy.
 // Set VITE_API_BASE_URL (e.g. https://your-space.hf.space) when deploying the
 // frontend separately (such as Vercel).
 const rawBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const BASE_URL = rawBase.trim().replace(/\/+$/, "");
+
+function appendTicket(url: string, ticket: string | null): string {
+  if (!ticket) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}ticket=${encodeURIComponent(ticket)}`;
+}
 
 export function apiUrl(path: string): string {
   if (/^(https?:|blob:|data:)/i.test(path)) return path;
@@ -12,26 +20,47 @@ export function apiUrl(path: string): string {
 
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  return apiUrl(path);
+  return appendTicket(apiUrl(path), getAuthTicket("media"));
+}
+
+export function downloadUrl(path: string): string {
+  return appendTicket(apiUrl(path), getAuthTicket("download"));
 }
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  retryAfter?: number;
+  constructor(message: string, status: number, retryAfter?: number) {
     super(message);
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  const baseHeaders: Record<string, string> =
+    options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+  if (token) {
+    baseHeaders.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(apiUrl(path), {
-    headers: options.body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     ...options,
+    headers: {
+      ...baseHeaders,
+      ...(options.headers as Record<string, string> | undefined),
+    },
   });
+
+  if (res.status === 401 && !path.startsWith("/api/auth/login") && (token || isAuthEnabledFlag())) {
+    notifyUnauthorized();
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new ApiError(text || res.statusText, res.status);
+    const raRaw = res.headers?.get?.("Retry-After");
+    const retryAfter = raRaw ? Number.parseInt(raRaw, 10) : undefined;
+    throw new ApiError(text || res.statusText, res.status, Number.isFinite(retryAfter) ? retryAfter : undefined);
   }
 
   if (res.status === 204) return undefined as T;
@@ -54,10 +83,13 @@ export const api = {
 
 export function wsUrl(path: string): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
+  let base: string;
   if (BASE_URL) {
-    return `${BASE_URL.replace(/^http/i, "ws")}${normalized}`;
+    base = `${BASE_URL.replace(/^http/i, "ws")}${normalized}`;
+  } else {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    // Dev server proxies /ws to the backend (see vite.config.ts)
+    base = `${protocol}//${window.location.host}${normalized}`;
   }
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  // Dev server proxies /ws to the backend (see vite.config.ts)
-  return `${protocol}//${window.location.host}${normalized}`;
+  return appendTicket(base, getAuthTicket("ws"));
 }

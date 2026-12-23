@@ -15,3 +15,5 @@ python-dotenv==1.0.1
 websockets==13.1
 imageio-ffmpeg==0.5.1         # bundles a free ffmpeg binary: re-encodes evidence clips to H.264 so browsers can play them
 psutil==6.0.0                 # CPU usage for the System Health widget
+argon2-cffi==25.1.0           # free Argon2id password hashing (used only when ROADGUARD_FLAG_AUTH=true)
+PyJWT==2.8.0                  # free HS256 JWT tokens & signed media/WS tickets (ROADGUARD_FLAG_AUTH=true)

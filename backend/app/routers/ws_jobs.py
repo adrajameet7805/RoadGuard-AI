@@ -34,6 +34,7 @@ import cv2
 import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from app.auth.policy import verify_websocket_access
 from app.db import crud, settings_store
 from app.db.database import SessionLocal
 from app.db.models import Camera, Upload
@@ -50,7 +51,11 @@ router = APIRouter()
 
 @router.websocket("/ws/jobs/{job_id}")
 async def job_feed(websocket: WebSocket, job_id: str):
-    await websocket.accept()
+    allowed, subprotocol, _user = await verify_websocket_access(websocket, min_role="viewer")
+    if not allowed:
+        await websocket.close(code=1008)
+        return
+    await websocket.accept(subprotocol=subprotocol)
     if job_manager.get_job(job_id):
         queue_ = job_manager.subscribe(job_id)
         try:
@@ -82,7 +87,11 @@ async def job_feed(websocket: WebSocket, job_id: str):
 
 @router.websocket("/ws/webcam")
 async def webcam(websocket: WebSocket):
-    await websocket.accept()
+    allowed, subprotocol, _user = await verify_websocket_access(websocket, min_role="operator")
+    if not allowed:
+        await websocket.close(code=1008)
+        return
+    await websocket.accept(subprotocol=subprotocol)
     loop = asyncio.get_running_loop()
     try:
         start = await websocket.receive_json()

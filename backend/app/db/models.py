@@ -196,3 +196,44 @@ class ActionHistory(Base):
     actor = Column(String, nullable=False, default="operator")  # operator / system
     note = Column(Text, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+
+class User(Base):
+    """Operator/admin/viewer account (active only when ROADGUARD_FLAG_AUTH=true)."""
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True)
+    username = Column(String, nullable=False, unique=True, index=True)
+    password_hash = Column(String, nullable=False)
+    role = Column(String, nullable=False, default="viewer")       # admin / operator / viewer
+    is_active = Column(Boolean, nullable=False, default=True)
+    token_version = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, nullable=False, default=dt.datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=dt.datetime.utcnow)
+    last_login_at = Column(DateTime, nullable=True)
+
+
+class LoginAttempt(Base):
+    """Brute-force failure counter & temporary lockout per IP / username."""
+    __tablename__ = "login_attempts"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    ip_address = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    failed_count = Column(Integer, nullable=False, default=0)
+    first_failed_at = Column(DateTime, nullable=True)
+    locked_until = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=dt.datetime.utcnow)
+
+
+class AuthAuditLog(Base):
+    """Audit trail for logins, failures, lockouts, password changes, user changes, ANPR unmask."""
+    __tablename__ = "auth_audit_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    event = Column(String, nullable=False)
+    actor_username = Column(String, nullable=True)
+    target_username = Column(String, nullable=True)
+    ip_address = Column(String, nullable=True)
+    detail = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=dt.datetime.utcnow, index=True)

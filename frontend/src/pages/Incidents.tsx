@@ -12,7 +12,7 @@ import { IncidentsTable } from "@/components/incidents/IncidentsTable";
 import { IncidentDetail } from "@/components/incidents/IncidentDetail";
 import { useIncidentDetail, useIncidentList } from "@/hooks/useIncidentList";
 import { useUpload } from "@/hooks/useUploadJob";
-import { api, apiUrl } from "@/lib/api";
+import { api, downloadUrl } from "@/lib/api";
 import { DEFAULT_QUERY, IncidentQuery, dateRangeError, isFiltered, nextSort, parseQuery, SortKey, toSearchParams } from "@/lib/incidentQuery";
 import type { IncidentStatus } from "@/lib/types";
 
@@ -91,8 +91,8 @@ export function Incidents() {
         <p className="mt-1 text-sm text-fg-2">Every detection, with the reason it was flagged and what was decided.</p>
       </div>
       <div className="flex gap-2">
-        <Button variant="secondary" size="sm" onClick={() => window.open(apiUrl("/api/incidents/export/csv"), "_blank")}><Table2 className="size-4" aria-hidden="true" /> CSV</Button>
-        <Button variant="secondary" size="sm" onClick={() => window.open(apiUrl("/api/incidents/export/pdf"), "_blank")}><FileText className="size-4" aria-hidden="true" /> PDF report</Button>
+        <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/csv"), "_blank")}><Table2 className="size-4" aria-hidden="true" /> CSV</Button>
+        <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/pdf"), "_blank")}><FileText className="size-4" aria-hidden="true" /> PDF report</Button>
       </div>
     </div>
   );

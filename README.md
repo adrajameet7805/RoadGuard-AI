@@ -349,7 +349,11 @@ Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. **Never c
 | `DISCORD_WEBHOOK_URL` | `""` | Discord channel webhook URL (env-only; never saved to DB or sent to the UI) |
 | `ROADGUARD_FINETUNED_MODEL_PATH` | `data/models/accident_best.pt` | Custom YOLO weights when `ROADGUARD_FLAG_DUAL_DETECTOR=true` |
 | `ROADGUARD_PLATE_MODEL_PATH` | `data/models/plate_best.pt` | Plate YOLO weights when `ROADGUARD_FLAG_ANPR_PRIVACY=true` |
-| `ROADGUARD_FLAG_*` (8 flags) | `false` | See [Phase 10 feature flags](#phase-10-feature-flags) |
+| `ROADGUARD_FLAG_*` (9 flags) | `false` | See [Phase 10 feature flags](#phase-10-feature-flags) and [Authentication](#authentication) |
+| `ROADGUARD_AUTH_SECRET` | `""` | Required (`>= 32` chars) when `ROADGUARD_FLAG_AUTH=true` |
+| `ROADGUARD_ACCESS_TOKEN_MINUTES` / `ROADGUARD_REFRESH_TOKEN_MINUTES` | `30` / `480` | Access JWT TTL and default refresh TTL (`ROADGUARD_REMEMBER_ME_DAYS=7`) |
+| `ROADGUARD_LOGIN_MAX_ATTEMPTS` / `ROADGUARD_LOGIN_LOCKOUT_SECONDS` | `5` / `900` | Failed logins before `429 Retry-After` lockout |
+| `ROADGUARD_PUBLIC_DOCS` | `false` | When `true`, exposes `/docs` & `/openapi.json` even with auth ON |
 | `VITE_API_BASE_URL` | `""` | Frontend build-time backend origin for split Vercel deployment |
 
 </details>
@@ -390,6 +394,34 @@ Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. **Never c
 
 </details>
 
+## Authentication
+
+Optional role-based login (`ROADGUARD_FLAG_AUTH=true`, **OFF by default** so baseline single-user installs behave identically).
+
+1. **Generate a strong secret (>= 32 chars)** and set both variables in `backend/.env`:
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+   ```ini
+   ROADGUARD_FLAG_AUTH=true
+   ROADGUARD_AUTH_SECRET=<your-generated-secret>
+   ```
+   *(If `ROADGUARD_FLAG_AUTH=true` without a >= 32-character secret, the backend refuses to start rather than falling back to a default secret.)*
+2. **Create your first admin account** (no default password exists):
+   ```bash
+   python scripts/create_admin.py
+   ```
+   *(For headless Docker / cloud containers, set `ROADGUARD_BOOTSTRAP_ADMIN_USER` and `ROADGUARD_BOOTSTRAP_ADMIN_PASSWORD`; ignored once any active admin exists.)*
+3. **Roles & permissions:**
+
+| Role | Allowed Actions |
+|---|---|
+| `viewer` | Read-only overview, analytics, incident list/map, masked ANPR plates, reports, and `/ws/jobs/*` feeds |
+| `operator` | All `viewer` permissions + confirm/false-alarm/expire incidents, uploads, `/ws/webcam`, simulated demo, CSV/PDF exports |
+| `admin` | All `operator` permissions + Settings/cameras/alert tests, `/users` account management, ANPR purge & audited `/api/anpr/{id}/unmask`, DB export |
+
+4. **Security notes & limitations:** Passwords use Argon2id (`argon2-cffi`); access JWTs stay in JS memory (short-lived scoped tickets authorize `/media/*`, downloads, and WebSockets); failed logins rate-limit per IP and username (`5` failures → 15 min `429 Retry-After`) with generic errors. This is **app-level authentication for a demonstration platform, not a substitute for HTTPS or a WAF** — always serve behind HTTPS in production and set explicit `CORS_ORIGINS`.
+
 ## Privacy and ethics
 
 - **Data minimization:** plate strings from ANPR are personal data. ANPR is disabled by default.
@@ -425,7 +457,7 @@ An isolated, leakage-guarded YOLO training pipeline lives in [`training/`](train
 | Check | Command | Output |
 |---|---|---|
 | **Backend tests** | `cd backend && python -m pytest tests -q` | Uses an isolated temporary DB (`tests/conftest.py`), never `roadguard.db` |
-| **Frontend tests, types, build** | `cd frontend && npm test && npm run typecheck && npm run build` | Vitest (`28` files / `385` tests at last check), `tsc --noEmit`, Vite build to `frontend/dist/` |
+| **Frontend tests, types, build** | `cd frontend && npm test && npm run typecheck && npm run build` | Vitest (`29` files / `391` tests), `tsc --noEmit`, Vite build to `frontend/dist/` |
 | **CPU benchmark (1200 synthetic frames)** | `python backend/scripts/benchmark.py` | Stdout comparison: `211.24 ms` baseline vs `272.96 ms` inspect-mode ON (author's laptop) |
 | **Offline labelled-video evaluation** | `cd backend && python evaluate.py --dataset-dir ../data/eval_dataset --split test` | Writes `data/evaluation/latest.json` (`rules_only`, `rules_plus_near_miss`, `rules_plus_finetuned`) |
 
@@ -514,9 +546,9 @@ Windows 11 **Smart App Control** can block unsigned native `.pyd` / `.dll` files
 roadguard-ai/
 ├── assets/                 # Animated SVGs (hero, pipeline, divider) and screenshots
 ├── backend/
-│   ├── app/                # FastAPI routers, detection engine, DB models/migrations, services, utils
+│   ├── app/                # FastAPI routers, auth/RBAC, detection engine, DB models/migrations, services
 │   ├── scripts/            # benchmark.py, download_test_clips.py, evaluate_on_labeled_videos.py
-│   ├── tests/              # Pytest unit, migration, API, and WebSocket suites
+│   ├── tests/              # Pytest unit, auth, migration, API, and WebSocket suites
 │   ├── .env.example        # Backend environment template
 │   ├── Dockerfile          # CPU Hugging Face Spaces / Docker image (port 7860)
 │   ├── evaluate.py         # Labelled-video evaluator -> data/evaluation/latest.json
@@ -529,10 +561,11 @@ roadguard-ai/
 ├── frontend/
 │   ├── public/
 │   ├── scripts/            # Build prerender helper
-│   ├── src/                # React + TypeScript pages, components, hooks, tests
+│   ├── src/                # React + TypeScript pages (incl. Login, Users), components, hooks, tests
 │   ├── package.json
 │   └── vercel.json
 ├── scripts/
+│   ├── create_admin.py
 │   ├── send_telegram_test.py
 │   └── telegram_find_chat_id.py
 ├── training/               # Isolated YOLO training pipeline (see training/README.md)
@@ -556,6 +589,7 @@ roadguard-ai/
 | P7 | 11b | Isolated YOLO training pipeline | ✅ DONE | `p7-training-pipeline` | 2026-12-22 |
 | P8 | 16 | ANPR + privacy controls | ✅ DONE | `p8-anpr-privacy` | 2026-12-22 |
 | P9 | 17+18 | Docs, `evaluate.py`, Vercel + Docker deploy | ✅ DONE | `p9-docs-eval-deploy` | 2026-12-22 |
+| P10 | Authentication | Argon2id + JWT auth, RBAC, `/login` & `/users` UI | ✅ DONE | `p10-auth-login` | 2026-12-23 |
 
 Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
@@ -563,7 +597,7 @@ Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
 Existing synthetic-clip UI captures are in [`docs/screenshots/`](docs/screenshots/README.md). To show real footage here, add these files to `assets/` and uncomment the gallery below:
 
-`dashboard.png` · `live-monitoring.png` · `incidents.png` · `incident-map.png` · `analytics.png` · `settings.png`
+`login.png` · `users.png` · `dashboard.png` · `live-monitoring.png` · `incidents.png` · `incident-map.png` · `analytics.png` · `settings.png`
 
 <!--
 <table>

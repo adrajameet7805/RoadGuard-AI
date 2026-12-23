@@ -25,6 +25,7 @@ def test_all_flags_are_off_by_default(client, monkeypatch):
         "dual_detector",
         "speed_calibration",
         "anpr_privacy",
+        "auth",
     }
     for key, info in body.items():
         assert info["enabled"] is False, key

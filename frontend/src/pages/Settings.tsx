@@ -15,7 +15,7 @@ import {
   extractFieldErrors,
   useConfigSettings,
 } from "@/hooks/useConfigSettings";
-import { api, apiUrl } from "@/lib/api";
+import { api, downloadUrl } from "@/lib/api";
 
 const ALL_FORMATS = [".mp4", ".avi", ".mov", ".mkv", ".webm"] as const;
 const field =
@@ -676,7 +676,7 @@ export function Settings() {
               </p>
             </div>
             <a
-              href={apiUrl("/api/system/export-db")}
+              href={downloadUrl("/api/system/export-db")}
               download="roadguard-backup.db"
               className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-line-strong bg-elevated px-3 text-sm font-medium text-fg hover:bg-hover"
             >

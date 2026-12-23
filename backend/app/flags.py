@@ -72,6 +72,12 @@ FLAG_SPECS: Dict[str, FlagSpec] = {
         label="ANPR & Privacy Redaction",
         description="Run local license-plate OCR on flagged incidents and apply plate blurring where configured.",
     ),
+    "auth": FlagSpec(
+        key="auth",
+        env_var="ROADGUARD_FLAG_AUTH",
+        label="Role-Based Authentication",
+        description="Require login and enforce admin/operator/viewer permissions across API, WebSocket, and media routes.",
+    ),
 }
 
 

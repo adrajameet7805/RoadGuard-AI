@@ -5,9 +5,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SampleBadge, SourceBadge } from "@/components/live/SourceBadge";
+import { useAuth } from "@/hooks/useAuth";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { RULE_LABELS, fromIncident } from "@/lib/alerts";
-import { mediaUrl } from "@/lib/api";
+import { api, mediaUrl } from "@/lib/api";
 import { formatClock } from "@/lib/live";
 import { parseServerDate } from "@/lib/time";
 import type { HistoryEntry } from "@/hooks/useIncidentList";
@@ -45,9 +46,12 @@ interface Props {
 
 export function IncidentDetail({ incident, history, loading, error, historyError, busy, actionError, onRetry, onDecide, onPurgePlate }: Props) {
   const { flags } = useFeatureFlags();
+  const { authEnabled, hasRole } = useAuth();
   const [snapFailed, setSnapFailed] = useState(false);
   const [clipFailed, setClipFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [unmaskedPlate, setUnmaskedPlate] = useState<string | null>(null);
+  const [unmasking, setUnmasking] = useState(false);
 
   if (loading && !incident) return <div aria-busy="true" className="flex flex-col gap-4"><Skeleton className="aspect-video" /><Skeleton className="h-24" /><Skeleton className="h-40" /></div>;
   if (error && !incident) {
@@ -164,29 +168,54 @@ export function IncidentDetail({ incident, history, loading, error, historyError
                 : <span className="block text-xs text-muted">Not available: this incident was saved without coordinates.</span>}</dd></div>
           <div className="col-span-2"><dt className="text-xs text-muted">Source</dt><dd className="truncate">{incident.video_source ?? "Not available"}
             {incident.upload_id && <> · <Link to={`/live?job=${incident.upload_id}`} className="text-primary-text hover:underline">Open in Live Monitoring</Link></>}</dd></div>
-          {(flags.anpr_privacy?.enabled || incident.plate_status != null || incident.plate_number != null) && (
+          {(flags.anpr_privacy?.enabled || incident.plate_status != null || incident.plate_number != null || incident.plate_masked != null) && (
             <div className="col-span-2">
               <dt className="text-xs text-muted">Vehicle plate (ANPR)</dt>
               <dd className="flex flex-wrap items-center justify-between gap-2">
-                {incident.plate_number ? (
+                {(unmaskedPlate || incident.plate_number) ? (
                   <span>
-                    <code className="numeric font-semibold text-fg">{incident.plate_number}</code>{" "}
+                    <code className="numeric font-semibold text-fg">{unmaskedPlate || incident.plate_number}</code>{" "}
                     <span className="text-xs text-muted">
                       ({incident.plate_confidence != null ? `${Math.round(incident.plate_confidence * 100)}%` : "Not available"} ·{" "}
                       {incident.plate_detector_used === "plate_yolo" ? "Named plate detector" : "Full-crop fallback"} ·{" "}
                       exports masked as {incident.plate_masked ?? "****"})
                     </span>
                   </span>
+                ) : incident.plate_masked ? (
+                  <span className="text-xs text-fg-2">
+                    Masked plate: <code className="numeric font-semibold text-fg">{incident.plate_masked}</code>
+                  </span>
                 ) : (
                   <span className="text-xs text-muted">
                     {incident.plate_note || "Not available: ANPR runs only on confirmed real accidents when enabled."}
                   </span>
                 )}
-                {incident.plate_number && onPurgePlate && (
-                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onPurgePlate}>
-                    Purge plate
-                  </Button>
-                )}
+                <div className="flex items-center gap-2">
+                  {authEnabled && hasRole("admin") && incident.plate_masked && !incident.plate_number && !unmaskedPlate && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={unmasking}
+                      onClick={async () => {
+                        setUnmasking(true);
+                        try {
+                          const res = await api.get<{ plate_number: string | null }>(`/api/anpr/${incident.id}/unmask`);
+                          if (res.plate_number) setUnmaskedPlate(res.plate_number);
+                        } finally {
+                          setUnmasking(false);
+                        }
+                      }}
+                    >
+                      {unmasking ? "Unmasking..." : "Unmask plate"}
+                    </Button>
+                  )}
+                  {(incident.plate_number || incident.plate_masked) && onPurgePlate && (
+                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onPurgePlate}>
+                      Purge plate
+                    </Button>
+                  )}
+                </div>
               </dd>
             </div>
           )}

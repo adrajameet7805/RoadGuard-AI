@@ -98,6 +98,10 @@ class IncidentOut(BaseModel):
         if data.get("plate_number"):
             s = str(data["plate_number"]).strip()
             data["plate_masked"] = (f"{s[:4]}****{s[-2:]}" if len(s) >= 6 else "****")
+            from app import flags
+
+            if flags.is_enabled("auth"):
+                data["plate_number"] = None
         if data.get("snapshot_path"):
             data["snapshot_url"] = f"/media/snapshots/{Path(data['snapshot_path']).name}"
         if data.get("clip_path"):

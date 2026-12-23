@@ -12,7 +12,7 @@ def test_baseline_all_eight_flags_off_and_core_pipeline_unchanged(client, monkey
         monkeypatch.delenv(spec.env_var, raising=False)
 
     flag_map = client.get("/api/flags").json()["flags"]
-    assert len(flag_map) == 8
+    assert len(flag_map) == 9
     assert all(info["enabled"] is False and info["default"] is False for info in flag_map.values())
 
     # Normal driving produces 0 incidents and no inspection file

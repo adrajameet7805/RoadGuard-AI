@@ -73,6 +73,16 @@ export const routeMeta: Record<string, RouteMeta> = {
     title: "Help & Documentation — RoadGuard AI",
     description: "Architecture, methodology, and known limitations of the RoadGuard AI accident detection pipeline.",
   },
+  "/login": {
+    path: "/login",
+    title: "Sign in — RoadGuard AI",
+    description: "Sign in to RoadGuard AI to review traffic incidents and manage alerts.",
+  },
+  "/users": {
+    path: "/users",
+    title: "Users & Roles — RoadGuard AI",
+    description: "Manage operator, viewer, and administrator accounts for RoadGuard AI.",
+  },
 };
 
 export const defaultMeta: RouteMeta = routeMeta["/"];

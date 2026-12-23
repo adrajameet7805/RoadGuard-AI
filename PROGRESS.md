@@ -23,6 +23,7 @@
 | P7 | Ph11b | Training pipeline | P5 | DONE | `p7-training-pipeline` | 2026-12-22 |
 | P8 | Ph16 | ANPR + privacy | P2 | DONE | `p8-anpr-privacy` | 2026-12-22 |
 | P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | DONE | `p9-docs-eval-deploy` | 2026-12-22 |
+| P10 | Authentication | Login, Argon2id/JWT auth, RBAC, `/login` & `/users` UI | All (P1–P9) | DONE | `p10-auth-login` | 2026-12-23 |
 
 ## Telegram verification (2026-12-22)
 - Secret scan: repo & full `git log --all -p` clean (token present only in gitignored `backend/.env`).

@@ -1,4 +1,5 @@
 import { apiUrl } from "./api";
+import { getAccessToken } from "./auth";
 import type { LocationPayload } from "./alerts";
 import type { UploadView } from "./overview";
 
@@ -51,6 +52,8 @@ export function uploadVideo(
     if (loc.location_label) form.append("location_label", loc.location_label);
 
     xhr.open("POST", apiUrl("/api/uploads"));
+    const token = getAccessToken();
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {

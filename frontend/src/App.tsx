@@ -2,6 +2,8 @@ import { Suspense, lazy } from "react";
 import { Routes, Route } from "react-router-dom";
 import { SeoManager } from "@/components/SeoManager";
 import { RouteLoadingFallback } from "@/components/RouteLoadingFallback";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AuthProvider } from "@/hooks/useAuth";
 import { Landing } from "@/pages/Landing";
 
 // The dashboard shell (sidebar/topbar) AND every internal page are
@@ -12,6 +14,7 @@ import { Landing } from "@/pages/Landing";
 // browser-only libraries (Leaflet) are never evaluated during the
 // build-time SSR prerender pass, since that pass only renders the "/" route.
 const AppShell = lazy(() => import("@/components/layout/AppShell").then((m) => ({ default: m.AppShell })));
+const Login = lazy(() => import("@/pages/Login").then((m) => ({ default: m.Login })));
 const Dashboard = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 const LiveMonitoring = lazy(() => import("@/pages/LiveMonitoring").then((m) => ({ default: m.LiveMonitoring })));
 const IncidentMap = lazy(() => import("@/pages/IncidentMap").then((m) => ({ default: m.IncidentMap })));
@@ -20,60 +23,75 @@ const Analytics = lazy(() => import("@/pages/Analytics").then((m) => ({ default:
 const Reports = lazy(() => import("@/pages/Reports").then((m) => ({ default: m.Reports })));
 const Upload = lazy(() => import("@/pages/Upload").then((m) => ({ default: m.Upload })));
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
+const Users = lazy(() => import("@/pages/Users").then((m) => ({ default: m.Users })));
 const About = lazy(() => import("@/pages/About").then((m) => ({ default: m.About })));
 
 export function App() {
   return (
-    <>
+    <AuthProvider>
       <SeoManager />
       <Routes>
         {/* Marketing landing page: its own layout, no sidebar/topbar, eagerly
             bundled and the only route that gets static-prerendered. */}
         <Route path="/" element={<Landing />} />
 
-        {/* Everything below shares the dashboard shell and is code-split.
-            The shell itself is wrapped in its own Suspense so navigating
-            from Landing into the app shows a full-page loading fallback
-            exactly once, while the shell chunk downloads. */}
-        <Route element={<Suspense fallback={<RouteLoadingFallback />}><AppShell /></Suspense>}>
-          <Route
-            path="/dashboard"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Dashboard /></Suspense>}
-          />
-          <Route
-            path="/live"
-            element={<Suspense fallback={<RouteLoadingFallback />}><LiveMonitoring /></Suspense>}
-          />
-          <Route
-            path="/map"
-            element={<Suspense fallback={<RouteLoadingFallback />}><IncidentMap /></Suspense>}
-          />
-          <Route
-            path="/incidents"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Incidents /></Suspense>}
-          />
-          <Route
-            path="/analytics"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Analytics /></Suspense>}
-          />
-          <Route
-            path="/reports"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Reports /></Suspense>}
-          />
-          <Route
-            path="/upload"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Upload /></Suspense>}
-          />
-          <Route
-            path="/settings"
-            element={<Suspense fallback={<RouteLoadingFallback />}><Settings /></Suspense>}
-          />
-          <Route
-            path="/about"
-            element={<Suspense fallback={<RouteLoadingFallback />}><About /></Suspense>}
-          />
+        {/* Standalone split-screen login route (not inside AppShell). */}
+        <Route
+          path="/login"
+          element={<Suspense fallback={<RouteLoadingFallback />}><Login /></Suspense>}
+        />
+
+        {/* Everything below shares the dashboard shell and is guarded when
+            ROADGUARD_FLAG_AUTH=true (transparent pass-through when OFF). */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<Suspense fallback={<RouteLoadingFallback />}><AppShell /></Suspense>}>
+            <Route
+              path="/dashboard"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Dashboard /></Suspense>}
+            />
+            <Route
+              path="/live"
+              element={<Suspense fallback={<RouteLoadingFallback />}><LiveMonitoring /></Suspense>}
+            />
+            <Route
+              path="/map"
+              element={<Suspense fallback={<RouteLoadingFallback />}><IncidentMap /></Suspense>}
+            />
+            <Route
+              path="/incidents"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Incidents /></Suspense>}
+            />
+            <Route
+              path="/analytics"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Analytics /></Suspense>}
+            />
+            <Route
+              path="/reports"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Reports /></Suspense>}
+            />
+            <Route
+              path="/upload"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Upload /></Suspense>}
+            />
+            <Route
+              path="/settings"
+              element={<Suspense fallback={<RouteLoadingFallback />}><Settings /></Suspense>}
+            />
+            <Route
+              path="/users"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <Suspense fallback={<RouteLoadingFallback />}><Users /></Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/about"
+              element={<Suspense fallback={<RouteLoadingFallback />}><About /></Suspense>}
+            />
+          </Route>
         </Route>
       </Routes>
-    </>
+    </AuthProvider>
   );
 }

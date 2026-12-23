@@ -16,6 +16,7 @@ import asyncio
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from app.auth.policy import verify_websocket_access
 from app.jobs import job_manager
 
 router = APIRouter()
@@ -23,7 +24,11 @@ router = APIRouter()
 
 @router.websocket("/ws/live/{job_id}")
 async def live_feed(websocket: WebSocket, job_id: str):
-    await websocket.accept()
+    allowed, subprotocol, _user = await verify_websocket_access(websocket, min_role="viewer")
+    if not allowed:
+        await websocket.close(code=1008)
+        return
+    await websocket.accept(subprotocol=subprotocol)
 
     job = job_manager.get_job(job_id)
     if not job:
