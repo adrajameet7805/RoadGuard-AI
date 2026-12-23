@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Pre-commit hook: block sensitive files and accidental secrets before commit.
+# Works in Windows Git Bash and Linux/macOS shells.
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "$staged_files" ]]; then
+  exit 0
+fi
+
+# 1) Block staged .env or database files (allowing *.env.example)
+while IFS= read -r f; do
+  [[ -z "$f" ]] && continue
+  case "$f" in
+    *.env.example) ;;
+    *.env|*.env.*|*/.env|*/.env.*|*.db|*.db.bak*|*.sqlite|*.sqlite3)
+      echo "ERROR [pre-commit]: Refusing to commit sensitive/runtime file: $f" >&2
+      exit 1
+      ;;
+  esac
+done <<< "$staged_files"
+
+# 2) Scan added diff lines for Telegram bot tokens or Discord webhooks
+added_diff="$(git diff --cached --unified=0 -- . ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' || true)"
+if [[ -z "$added_diff" ]]; then
+  exit 0
+fi
+
+if echo "$added_diff" | grep -Eq '[0-9]{8,10}:[A-Za-z0-9_-]{35}'; then
+  echo "ERROR [pre-commit]: Possible Telegram bot token detected in staged diff. Commit aborted." >&2
+  exit 1
+fi
+
+if echo "$added_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+'; then
+  # Allow synthetic test fixtures only inside backend/tests/
+  non_test_diff="$(git diff --cached --unified=0 -- . ':(exclude)backend/tests/*' ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' || true)"
+  if echo "$non_test_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+'; then
+    echo "ERROR [pre-commit]: Possible Discord webhook URL detected in staged diff. Commit aborted." >&2
+    exit 1
+  fi
+fi
+
+exit 0

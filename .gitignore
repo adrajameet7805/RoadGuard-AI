@@ -6,30 +6,43 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+build/
 *.db
+*.db.bak*
 *.sqlite
 *.sqlite3
 *.pt
+*.log
+logs/
 backend/.env
 .env
 .env.*
 !.env.example
+!backend/.env.example
 
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
+.vite/
 *.local
 npm-debug.log*
 
 # Generated runtime data (keep directory placeholders)
+uploads/
+snapshots/
+evidence/
 data/uploads/*
 data/snapshots/*
 data/clips/*
 data/tracks/*
+data/reports/*
 data/evaluation/*
 !data/**/.gitkeep
 
 # OS / Editor
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+!.vscode/settings.json
