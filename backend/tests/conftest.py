@@ -10,6 +10,10 @@ from pathlib import Path
 _TMP = tempfile.mkdtemp(prefix="roadguard-test-")
 os.environ.setdefault("ROADGUARD_DATA_DIR", _TMP)
 os.environ.setdefault("ROADGUARD_DB_PATH", os.path.join(_TMP, "api-test.db"))
+# Isolate tests from any local backend/.env alert credentials so test assertions stay deterministic.
+os.environ["TELEGRAM_BOT_TOKEN"] = ""
+os.environ["TELEGRAM_CHAT_ID"] = ""
+os.environ["DISCORD_WEBHOOK_URL"] = ""
 
 # ultralytics (YOLO + PyTorch) is only needed to run the REAL model. If it is not
 # installed, a stub lets the API import; tests inject a fake detector instead.

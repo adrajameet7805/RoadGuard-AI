@@ -11,6 +11,7 @@ threads so slow networks or rate limits never stall video analysis.
 import datetime as dt
 import json
 import logging
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -42,10 +43,31 @@ class SourceContext:
 
 
 def telegram_credentials(db) -> tuple:
-    """Token + chat id from Settings, falling back to .env. Returns (token, chat_id)."""
+    """Token + chat id from Settings, falling back to env / backend/.env. Returns (token, chat_id)."""
     values = settings_store.get_all(db)
-    return (values.get("telegram_bot_token") or telegram.TELEGRAM_BOT_TOKEN,
-            values.get("telegram_chat_id") or telegram.TELEGRAM_CHAT_ID)
+    env_vals: dict = {}
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        from dotenv import dotenv_values
+        from app.config import BASE_DIR
+
+        env_path = BASE_DIR / "backend" / ".env"
+        if env_path.is_file():
+            env_vals = dotenv_values(env_path)
+    token = (
+        values.get("telegram_bot_token")
+        or telegram.TELEGRAM_BOT_TOKEN
+        or os.getenv("TELEGRAM_BOT_TOKEN")
+        or env_vals.get("TELEGRAM_BOT_TOKEN")
+        or ""
+    )
+    chat_id = (
+        values.get("telegram_chat_id")
+        or telegram.TELEGRAM_CHAT_ID
+        or os.getenv("TELEGRAM_CHAT_ID")
+        or env_vals.get("TELEGRAM_CHAT_ID")
+        or ""
+    )
+    return token, chat_id
 
 
 def discord_webhook() -> str:
