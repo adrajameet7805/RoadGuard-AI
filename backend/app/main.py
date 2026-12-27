@@ -6,6 +6,7 @@ Auto docs at:  http://localhost:8000/docs
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 import os
 from typing import List
 
@@ -44,10 +45,33 @@ def parse_cors_origins(raw: str | None = None, *, auth_enabled: bool | None = No
     return origins or ["*"]
 
 
+def on_startup(loop=None):
+    validate_auth_startup_config()
+    init_db()
+    with SessionLocal() as db:
+        auth_service.bootstrap_admin_from_env(db)
+        anpr.purge_expired_plates(db)
+    if loop is None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+    job_manager.bind_event_loop(loop)
+    analysis_service.mark_interrupted_uploads()   # jobs cut off by a restart are marked failed
+    analysis_service.warm_up()                    # load YOLO in the background
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    on_startup(asyncio.get_running_loop())
+    yield
+
+
 app = FastAPI(
     title="RoadGuard AI",
     description="Explainable real-time road accident detection and traffic-intelligence API.",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # Reject oversized uploads from the Content-Length header, before the body is received.
@@ -57,11 +81,12 @@ app.add_middleware(AuthEnforcementMiddleware)
 
 # Configurable via CORS_ORIGINS (comma-separated) for Vercel / HF Spaces / tunnels;
 # defaults to "*" for local dev when auth is OFF, or explicit local origins when auth is ON.
-# Added last so CORS headers wrap 401/403/503 responses as well.
+# Never pair wildcard "*" with allow_credentials=True.
+_cors_origins = parse_cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=parse_cors_origins(),
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials=_cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -92,18 +117,6 @@ app.include_router(flags_api.router)
 app.include_router(discord_api.router)
 app.include_router(anpr_api.router)
 app.include_router(auth.router)
-
-
-@app.on_event("startup")
-def on_startup():
-    validate_auth_startup_config()
-    init_db()
-    with SessionLocal() as db:
-        auth_service.bootstrap_admin_from_env(db)
-        anpr.purge_expired_plates(db)
-    job_manager.bind_event_loop(asyncio.get_event_loop())
-    analysis_service.mark_interrupted_uploads()   # jobs cut off by a restart are marked failed
-    analysis_service.warm_up()                    # load YOLO in the background
 
 
 @app.get("/api/health")

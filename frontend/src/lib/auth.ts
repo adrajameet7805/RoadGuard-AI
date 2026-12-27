@@ -20,6 +20,7 @@ const REFRESH_STORAGE_KEY = "roadguard-auth-refresh";
 // Access token & tickets live in JS memory only (never localStorage).
 let _accessToken: string | null = null;
 let _refreshToken: string | null = null;
+let _rememberMe = false;
 let _tickets: AuthTickets = { ws: null, media: null, download: null };
 let _authEnabled = false;
 let _onUnauthorized: (() => void) | null = null;
@@ -57,6 +58,16 @@ export function getRefreshToken(): string | null {
   }
 }
 
+export function isRememberMe(): boolean {
+  if (_rememberMe) return true;
+  if (typeof window === "undefined") return false;
+  try {
+    return Boolean(window.sessionStorage.getItem(REFRESH_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 export function setSessionTokens(
   accessToken: string | null,
   refreshToken: string | null,
@@ -64,6 +75,7 @@ export function setSessionTokens(
 ): void {
   _accessToken = accessToken;
   _refreshToken = refreshToken;
+  _rememberMe = rememberMe;
   if (typeof window === "undefined") return;
   try {
     if (rememberMe && refreshToken) {
@@ -87,6 +99,7 @@ export function setAuthTickets(next: Partial<AuthTickets>): void {
 export function clearAuthMemory(): void {
   _accessToken = null;
   _refreshToken = null;
+  _rememberMe = false;
   _tickets = { ws: null, media: null, download: null };
   if (typeof window !== "undefined") {
     try {

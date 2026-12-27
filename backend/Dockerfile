@@ -20,7 +20,9 @@ RUN useradd -m -u 1000 user
 WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+# Install CPU-only PyTorch wheels first so ultralytics does not pull multi-GB CUDA packages
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+    && pip install --no-cache-dir -r /app/requirements.txt
 
 COPY . /app
 RUN mkdir -p /app/data/sample_videos /app/data/uploads /app/data/snapshots /app/data/clips /app/data/tracks /app/data/reports \

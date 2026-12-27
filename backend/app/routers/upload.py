@@ -5,9 +5,7 @@ FastAPI's async event loop). Progress and live annotated frames are
 streamed separately over the WebSocket in routers/ws.py.
 """
 
-import shutil
-import threading
-import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
@@ -16,15 +14,16 @@ from sqlalchemy.orm import Session
 
 from app.config import UPLOADS_DIR
 from app.db.database import SessionLocal, get_db
-from app.db import crud
+from app.db import crud, settings_store
 from app.jobs import job_manager
 from app.models.schemas import UploadJobOut, JobStatusOut
 from app.detection.video_processor import VideoProcessor, ProcessedIncident
 from app.utils.telegram import send_accident_alert, is_configured as telegram_configured
+from app.utils.uploads import UploadError, save_upload_safely
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
 
-ALLOWED_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv"}
+_legacy_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="legacy-upload")
 
 
 @router.post("", response_model=UploadJobOut)
@@ -35,25 +34,28 @@ async def upload_video(
     location_label: Optional[str] = Form(None),
     db: Session = Depends(get_db),
 ):
-    ext = Path(file.filename).suffix.lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(400, f"Unsupported file type '{ext}'. Allowed: {sorted(ALLOWED_EXTENSIONS)}")
-
-    saved_name = f"{uuid.uuid4().hex[:10]}{ext}"
-    saved_path = UPLOADS_DIR / saved_name
-    with saved_path.open("wb") as out_file:
-        shutil.copyfileobj(file.file, out_file)
+    values = settings_store.get_all(db)
+    try:
+        saved_path, _size = await save_upload_safely(
+            file, UPLOADS_DIR, values["max_upload_mb"], values["allowed_extensions"]
+        )
+    except UploadError as exc:
+        raise HTTPException(exc.status_code, exc.message) from exc
 
     settings = crud.get_settings(db)
     job = job_manager.create_job(str(saved_path))
 
-    thread = threading.Thread(
-        target=_run_processing_job,
-        args=(job.job_id, str(saved_path), file.filename, location_lat, location_lng,
-              location_label, settings.sensitivity, settings.telegram_enabled),
-        daemon=True,
+    _legacy_pool.submit(
+        _run_processing_job,
+        job.job_id,
+        str(saved_path),
+        Path(file.filename or saved_path.name).name,
+        location_lat,
+        location_lng,
+        location_label,
+        settings.sensitivity,
+        settings.telegram_enabled,
     )
-    thread.start()
 
     return UploadJobOut(job_id=job.job_id, status="queued", message="Processing started.")
 

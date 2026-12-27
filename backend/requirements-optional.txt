@@ -1,0 +1,6 @@
+# Optional dependencies for PostgreSQL cloud deployments and local ANPR OCR.
+# Install alongside requirements.txt only when enabling those optional features:
+#   pip install -r requirements-optional.txt
+
+psycopg2-binary==2.9.9   # PostgreSQL driver when DATABASE_URL is set
+easyocr==1.7.1           # Free local OCR backend when ROADGUARD_FLAG_ANPR_PRIVACY=true

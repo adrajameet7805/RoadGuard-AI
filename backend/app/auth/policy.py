@@ -1,5 +1,6 @@
 """RBAC route policy table and WebSocket / HTTP authentication helpers."""
 
+import os
 import re
 from typing import Optional
 
@@ -9,6 +10,9 @@ from app import flags
 from app.auth.security import ROLE_RANK, InvalidTokenError, decode_token
 from app.db.database import SessionLocal
 from app.db.models import User
+
+TRUSTED_PROXY_ENV = "ROADGUARD_TRUSTED_PROXY_IPS"
+_DEFAULT_TRUSTED_PROXIES = frozenset({"127.0.0.1", "::1", "testclient"})
 
 PUBLIC_ROUTES = frozenset(
     {
@@ -93,10 +97,17 @@ def role_satisfies(actual_role: str, required_role: str) -> bool:
 
 
 def client_ip_from_request(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    return request.client.host if request.client else "unknown"
+    peer = request.client.host if request.client else "unknown"
+    raw_trusted = os.getenv(TRUSTED_PROXY_ENV)
+    if raw_trusted is None:
+        trusted = _DEFAULT_TRUSTED_PROXIES
+    else:
+        trusted = {p.strip() for p in raw_trusted.split(",") if p.strip()}
+    if "*" in trusted or peer in trusted:
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return peer
 
 
 def load_active_user_from_payload(payload: dict) -> Optional[User]:

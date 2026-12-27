@@ -56,7 +56,8 @@ def send_accident_alert(incident, snapshot_path: str = None) -> bool:
             )
         return resp.ok
     except Exception as exc:  # noqa: BLE001 — alerting must never raise
-        logger.warning(f"Telegram alert failed: {exc}")
+        # Never log str(exc): Requests exceptions often embed the full bot-token URL.
+        logger.warning("Telegram alert failed (%s).", type(exc).__name__)
         return False
 
 
@@ -111,7 +112,9 @@ def send_message(token: str, chat_id: str, text: str) -> TelegramResult:
     return _call(token, "sendMessage", {"chat_id": chat_id, "text": text})
 
 
-def send_photo(token: str, chat_id: str, photo_path: str, caption: str) -> TelegramResult:
+def send_photo(token: str, chat_id: str, photo_path: Optional[str], caption: str) -> TelegramResult:
+    if not photo_path:
+        return send_message(token, chat_id, caption)
     try:
         with open(photo_path, "rb") as fh:
             return _call(token, "sendPhoto",

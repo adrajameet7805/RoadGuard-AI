@@ -4,6 +4,7 @@ thin and the query logic (filters, pagination, aggregation) lives in one
 testable place.
 """
 
+from collections import Counter
 import datetime as dt
 import json
 from typing import List, Optional
@@ -189,13 +190,22 @@ def list_map_incidents(
     return located, unlocated, cluster_info["hotspots"]
 
 
-def list_incidents_for_export(db: Session, date_from=None, date_to=None) -> List[Incident]:
-    query = db.query(Incident)
-    if date_from:
-        query = query.filter(Incident.created_at >= date_from)
-    if date_to:
-        query = query.filter(Incident.created_at <= date_to)
-    return query.order_by(Incident.created_at.desc()).all()
+def list_incidents_for_export(
+    db: Session,
+    date_from=None,
+    date_to=None,
+    *,
+    include_sample: bool = True,
+    near_miss: str = "exclude",
+) -> List[Incident]:
+    query = _filtered_incidents_query(
+        db,
+        date_from=date_from,
+        date_to=date_to,
+        include_sample=include_sample,
+        near_miss=near_miss,
+    )
+    return query.order_by(Incident.created_at.desc(), Incident.id).all()
 
 
 # ---------------------------------------------------------------------------
@@ -271,15 +281,41 @@ def average_response_time_seconds(db: Session, include_sample: bool = True) -> O
     return round(sum(deltas) / len(deltas), 1)
 
 
+def _db_dialect_name(db: Session) -> str:
+    """Return lowercase SQLAlchemy dialect name (e.g. 'sqlite', 'postgresql')."""
+    try:
+        bind = db.get_bind()
+        return (bind.dialect.name or "").lower() if bind is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def incidents_per_day(db: Session, days: int = 14, tz_offset_minutes: int = 0, include_sample: bool = True) -> List[dict]:
-    local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
-    per_day = dict(
-        _analytics_query(db, include_sample)
-        .with_entities(func.strftime("%Y-%m-%d", local), func.count(Incident.id))
-        .group_by(func.strftime("%Y-%m-%d", local))
-        .all()
-    )
-    today = (dt.datetime.utcnow() + dt.timedelta(minutes=tz_offset_minutes)).date()
+    offset = dt.timedelta(minutes=tz_offset_minutes)
+    today = (dt.datetime.utcnow() + offset).date()
+    if _db_dialect_name(db) == "sqlite":
+        local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
+        per_day = dict(
+            _analytics_query(db, include_sample)
+            .with_entities(func.strftime("%Y-%m-%d", local), func.count(Incident.id))
+            .group_by(func.strftime("%Y-%m-%d", local))
+            .all()
+        )
+    else:
+        # Dialect-safe fallback for PostgreSQL and other non-SQLite databases
+        start_local = dt.datetime.combine(today - dt.timedelta(days=days - 1), dt.time.min)
+        cutoff_utc = start_local - offset - dt.timedelta(days=1)
+        rows = (
+            _analytics_query(db, include_sample)
+            .with_entities(Incident.created_at)
+            .filter(Incident.created_at >= cutoff_utc)
+            .all()
+        )
+        per_day = Counter(
+            (ts + offset).date().isoformat()
+            for (ts,) in rows
+            if ts is not None
+        )
     return [
         {
             "date": (today - dt.timedelta(days=i)).isoformat(),
@@ -290,14 +326,24 @@ def incidents_per_day(db: Session, days: int = 14, tz_offset_minutes: int = 0, i
 
 
 def incidents_by_hour_of_day(db: Session, tz_offset_minutes: int = 0, include_sample: bool = True) -> List[dict]:
-    local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
-    per_hour = dict(
-        _analytics_query(db, include_sample)
-        .with_entities(func.strftime("%H", local), func.count(Incident.id))
-        .group_by(func.strftime("%H", local))
-        .all()
+    if _db_dialect_name(db) == "sqlite":
+        local = func.datetime(Incident.created_at, f"{tz_offset_minutes:+d} minutes")
+        per_hour = dict(
+            _analytics_query(db, include_sample)
+            .with_entities(func.strftime("%H", local), func.count(Incident.id))
+            .group_by(func.strftime("%H", local))
+            .all()
+        )
+        return [{"hour": h, "count": per_hour.get(f"{h:02d}", 0)} for h in range(24)]
+
+    offset = dt.timedelta(minutes=tz_offset_minutes)
+    rows = _analytics_query(db, include_sample).with_entities(Incident.created_at).all()
+    counts = Counter(
+        (ts + offset).hour
+        for (ts,) in rows
+        if ts is not None
     )
-    return [{"hour": h, "count": per_hour.get(f"{h:02d}", 0)} for h in range(24)]
+    return [{"hour": h, "count": counts.get(h, 0)} for h in range(24)]
 
 
 def hotspot_clusters(

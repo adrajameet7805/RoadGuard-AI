@@ -1,4 +1,12 @@
-import { getAccessToken, getAuthTicket, isAuthEnabledFlag, notifyUnauthorized } from "./auth";
+import {
+  getAccessToken,
+  getAuthTicket,
+  getRefreshToken,
+  isAuthEnabledFlag,
+  isRememberMe,
+  notifyUnauthorized,
+  setSessionTokens,
+} from "./auth";
 
 // Empty when served behind Vite proxy (dev) or a single-origin reverse proxy.
 // Set VITE_API_BASE_URL (e.g. https://your-space.hf.space) when deploying the
@@ -37,20 +45,58 @@ export class ApiError extends Error {
   }
 }
 
+let _refreshPromise: Promise<string | null> | null = null;
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  const rt = getRefreshToken();
+  if (!rt) return null;
+  if (_refreshPromise) return _refreshPromise;
+
+  _refreshPromise = (async () => {
+    try {
+      const res = await fetch(apiUrl("/api/auth/refresh"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      if (!res.ok) return null;
+      const payload = (await res.json()) as { access_token?: string; refresh_token?: string };
+      if (!payload?.access_token) return null;
+      setSessionTokens(payload.access_token, payload.refresh_token ?? rt, isRememberMe());
+      return payload.access_token;
+    } catch {
+      return null;
+    } finally {
+      _refreshPromise = null;
+    }
+  })();
+
+  return _refreshPromise;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAccessToken();
-  const baseHeaders: Record<string, string> =
-    options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
-  if (token) {
-    baseHeaders.Authorization = `Bearer ${token}`;
-  }
-  const res = await fetch(apiUrl(path), {
+  const buildHeaders = (bearer: string | null): Record<string, string> => {
+    const h: Record<string, string> =
+      options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+    if (bearer) h.Authorization = `Bearer ${bearer}`;
+    return { ...h, ...(options.headers as Record<string, string> | undefined) };
+  };
+
+  let res = await fetch(apiUrl(path), {
     ...options,
-    headers: {
-      ...baseHeaders,
-      ...(options.headers as Record<string, string> | undefined),
-    },
+    headers: buildHeaders(token),
   });
+
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    const renewed = await tryRefreshAccessToken();
+    if (renewed) {
+      res = await fetch(apiUrl(path), {
+        ...options,
+        headers: buildHeaders(renewed),
+      });
+    }
+  }
 
   if (res.status === 401 && !path.startsWith("/api/auth/login") && (token || isAuthEnabledFlag())) {
     notifyUnauthorized();

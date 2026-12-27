@@ -5,9 +5,10 @@ saved snapshot/clip files, and export CSV/PDF reports.
 """
 
 import datetime as dt
+from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -101,9 +102,20 @@ def map_incidents(
 
 
 @router.get("/export/csv")
-def export_csv(date_from: Optional[dt.datetime] = None, date_to: Optional[dt.datetime] = None,
-                db: Session = Depends(get_db)):
-    incidents = crud.list_incidents_for_export(db, date_from, date_to)
+def export_csv(
+    date_from: Optional[dt.datetime] = None,
+    date_to: Optional[dt.datetime] = None,
+    include_sample: bool = True,
+    near_miss: Literal["exclude", "include", "only"] = "exclude",
+    db: Session = Depends(get_db),
+):
+    incidents = crud.list_incidents_for_export(
+        db,
+        _naive_utc(date_from),
+        _naive_utc(date_to),
+        include_sample=include_sample,
+        near_miss=near_miss,
+    )
     csv_bytes = incidents_to_csv(incidents)
     return Response(
         content=csv_bytes,
@@ -113,12 +125,24 @@ def export_csv(date_from: Optional[dt.datetime] = None, date_to: Optional[dt.dat
 
 
 @router.get("/export/pdf")
-def export_pdf(date_from: Optional[dt.datetime] = None, date_to: Optional[dt.datetime] = None,
-                db: Session = Depends(get_db)):
-    incidents = crud.list_incidents_for_export(db, date_from, date_to)
+def export_pdf(
+    date_from: Optional[dt.datetime] = None,
+    date_to: Optional[dt.datetime] = None,
+    include_sample: bool = True,
+    near_miss: Literal["exclude", "include", "only"] = "exclude",
+    db: Session = Depends(get_db),
+):
+    incidents = crud.list_incidents_for_export(
+        db,
+        _naive_utc(date_from),
+        _naive_utc(date_to),
+        include_sample=include_sample,
+        near_miss=near_miss,
+    )
+    confs = [float(i.confidence) for i in incidents if i.confidence is not None]
     summary = {
-        "total_incidents": crud.count_total_incidents(db),
-        "average_confidence": crud.average_confidence(db),
+        "total_incidents": len(incidents),
+        "average_confidence": round(sum(confs) / len(confs), 1) if confs else None,
     }
     pdf_bytes = incidents_to_pdf(incidents, summary)
     return Response(
@@ -139,15 +163,26 @@ def get_incident(incident_id: str, db: Session = Depends(get_db)):
     return IncidentOut.from_orm_decoded(incident)
 
 
+def _actor_name(request: Request, fallback: str = "operator") -> str:
+    user = getattr(request.state, "user", None)
+    return user.username if user else fallback
+
+
 @router.patch("/{incident_id}/status", response_model=IncidentOut)
-def update_status(incident_id: str, payload: IncidentStatusUpdate, db: Session = Depends(get_db)):
+def update_status(
+    incident_id: str,
+    payload: IncidentStatusUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     existing = crud.get_incident(db, incident_id)
     if not existing:
         raise HTTPException(404, "Incident not found")
     if existing.is_near_miss and payload.status == "confirmed":
         raise HTTPException(409, "Near-miss events cannot be marked as confirmed accidents.")
+    actor = _actor_name(request)
     # change_status also writes the audit trail (action_history)
-    incident = history.change_status(db, incident_id, payload.status, actor="operator", note=payload.note)
+    incident = history.change_status(db, incident_id, payload.status, actor=actor, note=payload.note)
     if payload.status == "confirmed" and not existing.is_near_miss:
         anpr.process_confirmed_incident(db, incident_id)
         db.refresh(incident)
@@ -155,8 +190,8 @@ def update_status(incident_id: str, payload: IncidentStatusUpdate, db: Session =
 
 
 @router.delete("/{incident_id}/plate", response_model=IncidentOut)
-def purge_incident_plate_endpoint(incident_id: str, db: Session = Depends(get_db)):
-    updated = anpr.purge_incident_plate(db, incident_id, actor="operator")
+def purge_incident_plate_endpoint(incident_id: str, request: Request, db: Session = Depends(get_db)):
+    updated = anpr.purge_incident_plate(db, incident_id, actor=_actor_name(request))
     if not updated:
         raise HTTPException(404, "Incident not found")
     return IncidentOut.from_orm_decoded(updated)
@@ -192,7 +227,10 @@ def get_snapshot(incident_id: str, db: Session = Depends(get_db)):
     incident = crud.get_incident(db, incident_id)
     if not incident or not incident.snapshot_path:
         raise HTTPException(404, "Snapshot not found")
-    return FileResponse(incident.snapshot_path, media_type="image/jpeg")
+    path = Path(incident.snapshot_path)
+    if not path.is_file():
+        raise HTTPException(404, "Snapshot file is no longer on the server")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 @router.get("/{incident_id}/clip")
@@ -200,4 +238,7 @@ def get_clip(incident_id: str, db: Session = Depends(get_db)):
     incident = crud.get_incident(db, incident_id)
     if not incident or not incident.clip_path:
         raise HTTPException(404, "Clip not found or not yet ready")
-    return FileResponse(incident.clip_path, media_type="video/mp4")
+    path = Path(incident.clip_path)
+    if not path.is_file():
+        raise HTTPException(404, "Clip file is no longer on the server")
+    return FileResponse(path, media_type="video/mp4")

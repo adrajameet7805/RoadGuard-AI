@@ -21,6 +21,7 @@ from app.db import crud, history
 from app.db.models import Incident, Report
 from app.models.schemas import IncidentOut, utc_iso
 from app.services.evaluation_store import read_latest_evaluation
+from app.utils.export import csv_safe_cell
 
 
 def _naive_utc(value: Optional[dt.datetime]) -> Optional[dt.datetime]:
@@ -262,20 +263,20 @@ def render_csv_bytes(preview: Dict[str, Any]) -> bytes:
         ])
         for item in preview["items"]:
             w.writerow([
-                item["id"],
+                csv_safe_cell(item["id"]),
                 item["created_at"],
-                item["severity"],
+                csv_safe_cell(item["severity"]),
                 f"{item['confidence']:.1f}",
-                item["status"],
+                csv_safe_cell(item["status"]),
                 "Sample data" if item["is_sample"] else "Real",
-                item.get("short_label") or "",
-                ", ".join(item.get("triggered_rules") or []),
-                ", ".join(item.get("class_names") or []),
-                item.get("location_label") or "",
+                csv_safe_cell(item.get("short_label") or ""),
+                csv_safe_cell(", ".join(item.get("triggered_rules") or [])),
+                csv_safe_cell(", ".join(item.get("class_names") or [])),
+                csv_safe_cell(item.get("location_label") or ""),
                 item["location_lat"] if item.get("location_lat") is not None else "",
                 item["location_lng"] if item.get("location_lng") is not None else "",
-                item.get("video_source") or "",
-                item.get("plate_masked") or "Not available",
+                csv_safe_cell(item.get("video_source") or ""),
+                csv_safe_cell(item.get("plate_masked") or "Not available"),
             ])
     elif rt == "single_incident":
         inc = preview["incident"]
@@ -286,18 +287,18 @@ def render_csv_bytes(preview: Dict[str, Any]) -> bytes:
         w.writerow(["rule_score (not a probability)", f"{inc['confidence']:.1f}"])
         w.writerow(["status", inc["status"]])
         w.writerow(["is_sample", "Sample data" if inc["is_sample"] else "Real"])
-        w.writerow(["short_label", inc.get("short_label") or ""])
-        w.writerow(["plain_explanation", inc.get("plain_explanation") or inc.get("explanation") or ""])
-        w.writerow(["triggered_rules", ", ".join(inc.get("triggered_rules") or [])])
-        w.writerow(["class_names", ", ".join(inc.get("class_names") or [])])
-        w.writerow(["location_label", inc.get("location_label") or "Not recorded"])
-        w.writerow(["coordinates", f"{inc['location_lat']}, {inc['location_lng']}" if inc.get("location_lat") is not None else "Not recorded"])
-        w.writerow(["video_source", inc.get("video_source") or ""])
-        w.writerow(["plate_masked", inc.get("plate_masked") or "Not available"])
+        w.writerow(["short_label", csv_safe_cell(inc.get("short_label") or "")])
+        w.writerow(["plain_explanation", csv_safe_cell(inc.get("plain_explanation") or inc.get("explanation") or "")])
+        w.writerow(["triggered_rules", csv_safe_cell(", ".join(inc.get("triggered_rules") or []))])
+        w.writerow(["class_names", csv_safe_cell(", ".join(inc.get("class_names") or []))])
+        w.writerow(["location_label", csv_safe_cell(inc.get("location_label") or "Not recorded")])
+        w.writerow(["coordinates", csv_safe_cell(f"{inc['location_lat']}, {inc['location_lng']}" if inc.get("location_lat") is not None else "Not recorded")])
+        w.writerow(["video_source", csv_safe_cell(inc.get("video_source") or "")])
+        w.writerow(["plate_masked", csv_safe_cell(inc.get("plate_masked") or "Not available")])
         w.writerow([])
         w.writerow(["action_id", "created_at_utc", "action", "from_status", "to_status", "actor", "note"])
         for a in preview["history"]:
-            w.writerow([a["id"], a["created_at"], a["action"], a.get("from_status") or "", a.get("to_status") or "", a["actor"], a.get("note") or ""])
+            w.writerow([a["id"], a["created_at"], csv_safe_cell(a["action"]), csv_safe_cell(a.get("from_status") or ""), csv_safe_cell(a.get("to_status") or ""), csv_safe_cell(a["actor"]), csv_safe_cell(a.get("note") or "")])
     else:
         s = preview["summary"]
         d = preview["distributions"]

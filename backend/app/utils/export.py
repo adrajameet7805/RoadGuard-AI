@@ -17,6 +17,19 @@ from reportlab.lib.styles import getSampleStyleSheet
 from app.detection.anpr import mask_plate
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe_cell(value):
+    """Neutralize CSV/spreadsheet formula injection on string values."""
+    if value is None or isinstance(value, (int, float)):
+        return value
+    text = str(value)
+    if text and text[0] in _FORMULA_PREFIXES:
+        return f"'{text}"
+    return text
+
+
 def incidents_to_csv(incidents) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -27,17 +40,17 @@ def incidents_to_csv(incidents) -> bytes:
     ])
     for inc in incidents:
         writer.writerow([
-            inc.id,
+            csv_safe_cell(inc.id),
             inc.created_at,
-            inc.severity,
+            csv_safe_cell(inc.severity),
             f"{inc.confidence:.1f}",
-            inc.status,
-            ", ".join(json.loads(inc.triggered_rules)) if inc.triggered_rules else "",
-            inc.location_label or "",
-            inc.location_lat or "",
-            inc.location_lng or "",
-            inc.video_source or "",
-            mask_plate(getattr(inc, "plate_number", None)) or "Not available",
+            csv_safe_cell(inc.status),
+            csv_safe_cell(", ".join(json.loads(inc.triggered_rules)) if inc.triggered_rules else ""),
+            csv_safe_cell(inc.location_label or ""),
+            inc.location_lat if inc.location_lat is not None else "",
+            inc.location_lng if inc.location_lng is not None else "",
+            csv_safe_cell(inc.video_source or ""),
+            csv_safe_cell(mask_plate(getattr(inc, "plate_number", None)) or "Not available"),
         ])
     return buffer.getvalue().encode("utf-8")
 

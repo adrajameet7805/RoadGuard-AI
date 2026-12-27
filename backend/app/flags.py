@@ -34,7 +34,7 @@ FLAG_SPECS: Dict[str, FlagSpec] = {
         key="probable_cause",
         env_var="ROADGUARD_FLAG_PROBABLE_CAUSE",
         label="Probable Cause Classification",
-        description="Infer likely collision pattern (rear-end, side-impact, head-on, spin-out) from track geometry.",
+        description="Map active detection rule combinations to likely collision patterns via a deterministic lookup table (with 'Undetermined' fallback).",
     ),
     "near_miss": FlagSpec(
         key="near_miss",
@@ -70,7 +70,7 @@ FLAG_SPECS: Dict[str, FlagSpec] = {
         key="anpr_privacy",
         env_var="ROADGUARD_FLAG_ANPR_PRIVACY",
         label="ANPR & Privacy Redaction",
-        description="Run local license-plate OCR on flagged incidents and apply plate blurring where configured.",
+        description="Run local license-plate OCR on confirmed real accidents only, with masked exports, purge/retention controls, and audit logging.",
     ),
     "auth": FlagSpec(
         key="auth",

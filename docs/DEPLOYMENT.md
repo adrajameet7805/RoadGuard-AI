@@ -21,7 +21,7 @@ Copy [`../.env.example`](../.env.example) (combined reference) or [`../backend/.
 | `DATABASE_URL` | Backend runtime | `sqlite:///.../roadguard.db` | Optional external SQLAlchemy URL (e.g. `postgresql://...`). Normalizes `postgres://` automatically. |
 | `ROADGUARD_DATA_DIR` | Backend runtime | `data/` (Docker: `/app/data`) | Directory for uploads, snapshots, clips, tracks, and PDF/CSV reports. |
 | `ROADGUARD_DB_PATH` | Backend runtime | `backend/roadguard.db` | SQLite file path when `DATABASE_URL` is unset or SQLite. |
-| `ROADGUARD_FLAG_*` | Backend runtime | `false` | 8 feature flags (all **OFF** by default). Enable only what you need. |
+| `ROADGUARD_FLAG_*` | Backend runtime | `false` | 9 feature flags (all **OFF** by default). Enable only what you need. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `DISCORD_WEBHOOK_URL` | Backend runtime | empty | Optional free alert channels (kept out of git and masked in UI/logs). |
 
 > **PostgreSQL driver note:** SQLite works out of the box with zero extra dependencies (`run_migrations` applies additive SQL migrations on startup). If you point `DATABASE_URL` at an external PostgreSQL instance, ensure `psycopg2-binary` is installed in the backend environment; tables are initialized cleanly via SQLAlchemy `Base.metadata.create_all` without running SQLite-specific `.sql` files.

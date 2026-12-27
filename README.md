@@ -46,7 +46,7 @@
 <table align="center">
   <tr>
     <td align="center" width="200"><h2>4</h2><sub>transparent<br/>detection rules</sub></td>
-    <td align="center" width="200"><h2>8</h2><sub>feature flags<br/>all OFF by default</sub></td>
+    <td align="center" width="200"><h2>9</h2><sub>feature flags<br/>all OFF by default</sub></td>
     <td align="center" width="200"><h2>0</h2><sub>paid APIs<br/>or cloud costs</sub></td>
     <td align="center" width="200"><h2>CPU</h2><sub>no GPU needed<br/>at runtime</sub></td>
   </tr>
@@ -165,20 +165,21 @@ The score is a deterministic **weighted rule sum (0–100)** with a persistence 
 
 <img src="assets/divider.svg" width="100%" alt="" />
 
-## Phase 10 feature flags
+## Phase 10+ feature flags
 
-Eight modular capabilities, **all OFF by default**. With every flag off, the app behaves exactly like the Phase 1–9 baseline. Enable them one at a time in `backend/.env`.
+Nine modular capabilities, **all OFF by default**. With every flag off, the app behaves exactly like the Phase 1–9 baseline. Enable them one at a time in `backend/.env`.
 
 | # | Capability | Flag | Default | What it does |
 |:-:|---|---|:-:|---|
 | 1 | **Frame & signal inspection** | `ROADGUARD_FLAG_INSPECT_MODE` | OFF | Per-frame speeds, pairwise IoUs, rule candidates, cooldown blocks |
-| 2 | **Probable cause** | `ROADGUARD_FLAG_PROBABLE_CAUSE` | OFF | Deterministic geometry lookup with an `Undetermined` fallback |
+| 2 | **Probable cause** | `ROADGUARD_FLAG_PROBABLE_CAUSE` | OFF | Deterministic rule-combination lookup with an `Undetermined` fallback |
 | 3 | **Near-miss detection** | `ROADGUARD_FLAG_NEAR_MISS` | OFF | Close calls logged separately; excluded from confirmed totals and alerts |
 | 4 | **DBSCAN hotspots** | `ROADGUARD_FLAG_DBSCAN_CLUSTERING` | OFF | Haversine clustering, separate noise list, grid fallback |
 | 5 | **Discord alerts** | `ROADGUARD_FLAG_DISCORD_ALERTS` | OFF | Async webhook delivery with retry, 429 backoff, masked secrets |
 | 6 | **Dual-detector fusion** | `ROADGUARD_FLAG_DUAL_DETECTOR` | OFF | Optional fine-tuned accident model beside YOLOv8n, clean fallback |
 | 7 | **Speed calibration** | `ROADGUARD_FLAG_SPEED_CALIBRATION` | OFF | 2-point scale or 4-point homography → estimated km/h (± error) |
 | 8 | **ANPR + privacy** | `ROADGUARD_FLAG_ANPR_PRIVACY` | OFF | Confirmed-only plate OCR, purge, retention, masked exports |
+| 9 | **Role-based authentication** | `ROADGUARD_FLAG_AUTH` | OFF | Argon2id + HS256 JWT login, RBAC (`admin`/`operator`/`viewer`), WS/media tickets |
 
 <details>
 <summary><b>1 · Frame &amp; signal inspection</b> &nbsp;<code>ROADGUARD_FLAG_INSPECT_MODE</code></summary>
@@ -192,8 +193,8 @@ Eight modular capabilities, **all OFF by default**. With every flag off, the app
 <details>
 <summary><b>2 · Probable cause</b> &nbsp;<code>ROADGUARD_FLAG_PROBABLE_CAUSE</code></summary>
 
-- **How it works:** A deterministic lookup table ([`causes.py`](backend/app/detection/causes.py)) infers likely patterns (rear-end, side-impact, head-on, sudden stop, spin-out) from track velocities, headings, and fired rules. Ambiguous signals return `Undetermined`.
-- **Limitations:** **These tags are geometric heuristics, not an accident-investigation finding or fault attribution.** Box jitter or occlusion can misjudge vehicle orientation.
+- **How it works:** A deterministic lookup table ([`causes.py`](backend/app/detection/causes.py)) maps active detection rule combinations to likely collision patterns (rear-end/sudden-deceleration, high-speed to full stop, side-impact/deflection, loss-of-control swerve, spin-out, hard braking) with multi-cause support. Unmatched combinations return `Undetermined`.
+- **Limitations:** **These tags are rule-level heuristics, not an accident-investigation finding or fault attribution.** Rule jitter or occlusion can trigger partial rule combinations.
 - **Disable:** `ROADGUARD_FLAG_PROBABLE_CAUSE=false` (default).
 
 </details>
@@ -457,7 +458,7 @@ An isolated, leakage-guarded YOLO training pipeline lives in [`training/`](train
 | Check | Command | Output |
 |---|---|---|
 | **Backend tests** | `cd backend && python -m pytest tests -q` | Uses an isolated temporary DB (`tests/conftest.py`), never `roadguard.db` |
-| **Frontend tests, types, build** | `cd frontend && npm test && npm run typecheck && npm run build` | Vitest (`29` files / `391` tests), `tsc --noEmit`, Vite build to `frontend/dist/` |
+| **Frontend tests, types, build** | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` | `tsc --noEmit`, Vitest (`30` files / `392` tests), Vite build to `frontend/dist/` |
 | **CPU benchmark (1200 synthetic frames)** | `python backend/scripts/benchmark.py` | Stdout comparison: `211.24 ms` baseline vs `272.96 ms` inspect-mode ON (author's laptop) |
 | **Offline labelled-video evaluation** | `cd backend && python evaluate.py --dataset-dir ../data/eval_dataset --split test` | Writes `data/evaluation/latest.json` (`rules_only`, `rules_plus_near_miss`, `rules_plus_finetuned`) |
 
@@ -660,7 +661,9 @@ This project's original source code is licensed under the **[MIT License](./LICE
 | `@fontsource-variable/inter` (`^5.3.2`) | Local UI font | OFL-1.1 |
 | `tailwindcss` (`^3.4.10`) / `vite` (`^5.4.5`) / `vitest` (`^2.1.9`) | Styling, bundler, test runner | MIT |
 | `typescript` (`^5.6.2`) | Type checking | Apache-2.0 |
-| `easyocr` / `paddleocr` *(optional ANPR runtime)* | Optional plate OCR engine | **Unverified** *(not installed locally)* |
+| `easyocr` (`1.7.1`, `backend/requirements-optional.txt`) | Optional local plate OCR engine | Apache-2.0 |
+| `paddleocr` *(optional ANPR fallback)* | Optional fallback plate OCR engine | **Unverified** *(not installed locally)* |
+| `psycopg2-binary` (`2.9.9`, `backend/requirements-optional.txt`) | Optional PostgreSQL driver when `DATABASE_URL` is set | LGPL-3.0 |
 
 </details>
 

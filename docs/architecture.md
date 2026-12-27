@@ -1,5 +1,7 @@
 # RoadGuard AI — Architecture
 
+> **Note:** This document outlines the core Phase 1 three-tier architecture. For Phases 2–10+ extensions (`migrations/`, `auth/`, `anpr.py`, Discord alerts, dual-detector, calibration, DBSCAN hotspots), see [`README.md`](../README.md) and [`INTEGRATION_MAP.md`](../INTEGRATION_MAP.md).
+
 ## System overview
 
 Three tiers:
@@ -43,9 +45,7 @@ Three tiers:
 6. **React dashboard** — consumes the REST API and WebSocket; the
    confirm/false-alarm step (Live Monitoring page) is the human-in-the-loop
    safety net for rule-based false positives.
-7. **Telegram alert bot (optional, free)** — on `confirmed` status with
-   severity above a threshold, `backend/app/utils/telegram.py` posts a
-   photo + details via the free Telegram Bot API.
+7. **Telegram & Discord alerts (optional, free)** — when an incident is detected (`is_near_miss=False`), `backend/app/services/alerts.py` dispatches notifications in bounded background workers via Telegram (`backend/app/utils/telegram.py`) and optional Discord (`backend/app/utils/discord.py`).
 
 ## Folder tree
 

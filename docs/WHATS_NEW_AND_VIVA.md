@@ -5,9 +5,9 @@
 Every capability below is gated by an environment feature flag (`ROADGUARD_FLAG_*`, all **OFF by default**) so baseline behaviour remains deterministic and unchanged until explicitly opted in:
 
 1. **Feature Flag Infrastructure & Frame Inspection (`ROADGUARD_FLAG_INSPECT_MODE`)**
-   - Records per-frame normalized speeds, pairwise IoUs, rule candidates, and cooldown blocks during video analysis, with a baseline benchmark (`scripts/benchmark.py`).
+   - Records per-frame normalized speeds, pairwise IoUs, rule candidates, and cooldown blocks during video analysis, with a baseline benchmark (`backend/scripts/benchmark.py`).
 2. **Probable Cause Classification (`ROADGUARD_FLAG_PROBABLE_CAUSE`)**
-   - Deterministic lookup table (`backend/app/detection/causes.py`) inferring collision pattern tags (such as rear-end, side-impact, head-on, spin-out) with multi-cause support and an explicit `"Undetermined"` fallback when track geometry is ambiguous.
+   - Deterministic lookup table (`backend/app/detection/causes.py`) mapping active detection rule combinations to likely collision patterns (rear-end/sudden-deceleration, high-speed stop, side-impact/deflection, swerve/spin-out) with multi-cause support and an explicit `"Undetermined"` fallback when no combination matches.
 3. **Near-Miss Detection (`ROADGUARD_FLAG_NEAR_MISS`)**
    - Captures sub-accident close calls in a configurable score band using separate persistence/cooldown tracking. Near-misses are flagged visually, **never counted in confirmed accident totals**, and **never trigger Telegram or Discord alerts**.
 4. **DBSCAN Spatial Hotspots (`ROADGUARD_FLAG_DBSCAN_CLUSTERING`)**
@@ -30,8 +30,8 @@ Every capability below is gated by an environment feature flag (`ROADGUARD_FLAG_
 
 ## Viva Q&A (Architecture, Trade-offs & Honest Limitations)
 
-1. **Q: Why keep all 8 new capabilities behind OFF-by-default environment flags instead of turning everything on?**
-   **A:** Turning on extra detectors, OCR, or near-miss logging alters runtime latency, memory footprint, and false-positive behavior. Keeping every `ROADGUARD_FLAG_*` flag OFF by default guarantees reproducible baseline metrics and allows testing or enabling each module independently.
+1. **Q: Why keep all 9 new capabilities behind OFF-by-default environment flags instead of turning everything on?**
+   **A:** Turning on extra detectors, OCR, auth gates, or near-miss logging alters runtime latency, access requirements, and detection behavior. Keeping every `ROADGUARD_FLAG_*` flag OFF by default guarantees reproducible baseline metrics and allows testing or enabling each module independently.
 
 2. **Q: How is "confidence" computed, and is it a statistical probability?**
    **A:** It is **not** a calibrated probability. It is a deterministic weighted sum of the four named rules (`collision_overlap`: 45, `sudden_speed_drop`: 25, `stopped_after_high_speed`: 25, `abrupt_direction_change`: 15, clamped to 100), gated by persistence across consecutive frames and location/track cooldown. Severity maps cleanly to Low (0–44), Medium (45–74), and High (75–100).
