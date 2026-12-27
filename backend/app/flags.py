@@ -80,6 +80,15 @@ FLAG_SPECS: Dict[str, FlagSpec] = {
     ),
 }
 
+# Isolated add-on flag kept outside FLAG_SPECS so existing core /api/flags
+# contract tests remain unchanged when the add-on is disabled.
+TELEGRAM_BOT_FLAG = FlagSpec(
+    key="telegram_bot",
+    env_var="ROADGUARD_FLAG_TELEGRAM_BOT",
+    label="Two-Way Telegram Bot",
+    description="Enable the isolated long-polling interactive Telegram bot add-on.",
+)
+
 
 def _parse_bool_env(raw: str | None) -> bool | None:
     if raw is None:
@@ -94,7 +103,7 @@ def _parse_bool_env(raw: str | None) -> bool | None:
 
 def is_enabled(flag_key: str) -> bool:
     """Return True only if the flag is explicitly enabled via its environment variable."""
-    spec = FLAG_SPECS.get(flag_key)
+    spec = TELEGRAM_BOT_FLAG if flag_key == "telegram_bot" else FLAG_SPECS.get(flag_key)
     if spec is None:
         raise KeyError(f"Unknown feature flag '{flag_key}'")
     parsed = _parse_bool_env(os.getenv(spec.env_var))

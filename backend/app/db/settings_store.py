@@ -154,6 +154,31 @@ SPECS: Dict[str, Dict[str, Any]] = {
         label="Include plate in alert messages",
         help="Off by default for privacy: plate numbers are never included in Telegram or Discord alerts unless explicitly enabled.",
     ),
+    "telegram_bot_poll_timeout_seconds": dict(
+        default=30, type="int", min=5, max=55,
+        label="Telegram bot poll timeout (s)",
+        help="Long-polling timeout for the two-way Telegram bot getUpdates loop.",
+    ),
+    "telegram_bot_open_subscribe": dict(
+        default=False, type="bool",
+        label="Allow open /subscribe",
+        help="Off by default: when ON, unapproved users can self-register as read-only subscribers via /subscribe.",
+    ),
+    "telegram_bot_digest_hour_utc": dict(
+        default=8, type="int", min=0, max=23,
+        label="Daily Telegram digest hour (UTC)",
+        help="UTC hour (0–23) when daily summaries are dispatched to digest subscribers.",
+    ),
+    "telegram_bot_retention_days": dict(
+        default=30, type="int", min=1, max=365,
+        label="Telegram bot media retention (days)",
+        help="Days before personal chat IDs and user-submitted media in bot tables expire.",
+    ),
+    "telegram_bot_include_plates": dict(
+        default=False, type="bool",
+        label="Include plates in admin bot replies",
+        help="Off by default: license plates never appear in Telegram bot replies unless explicitly allowed for admins.",
+    ),
 }
 
 

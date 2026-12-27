@@ -7,7 +7,7 @@
 <br/>
 
 <a href="https://github.com/adrajameet7805/RoadGuard-AI">
-  <img src="assets/tagline.svg" alt="Explainable Multi-Signal Accident Detection · Runs on a Normal Laptop CPU · 9 Feature Flags All OFF by Default" width="760" />
+  <img src="assets/tagline.svg" alt="Explainable Multi-Signal Accident Detection · Runs on a Normal Laptop CPU · 10 Feature Flags All OFF by Default" width="760" />
 </a>
 
 <br/><br/>
@@ -36,6 +36,7 @@
 <a href="#phase-10-feature-flags"><b>Feature flags</b></a> &nbsp;•&nbsp;
 <a href="#quick-start"><b>How to run</b></a> &nbsp;•&nbsp;
 <a href="#alerts-setup"><b>Alerts</b></a> &nbsp;•&nbsp;
+<a href="#two-way-telegram-bot"><b>Telegram bot</b></a> &nbsp;•&nbsp;
 <a href="#deployment"><b>Deploy</b></a> &nbsp;•&nbsp;
 <a href="#license"><b>License</b></a>
 
@@ -46,7 +47,7 @@
 <table align="center">
   <tr>
     <td align="center" width="200"><h2>4</h2><sub>transparent<br/>detection rules</sub></td>
-    <td align="center" width="200"><h2>9</h2><sub>feature flags<br/>all OFF by default</sub></td>
+    <td align="center" width="200"><h2>10</h2><sub>feature flags<br/>all OFF by default</sub></td>
     <td align="center" width="200"><h2>0</h2><sub>paid APIs<br/>or cloud costs</sub></td>
     <td align="center" width="200"><h2>CPU</h2><sub>no GPU needed<br/>at runtime</sub></td>
   </tr>
@@ -167,7 +168,7 @@ The score is a deterministic **weighted rule sum (0–100)** with a persistence 
 
 ## Phase 10+ feature flags
 
-Nine modular capabilities, **all OFF by default**. With every flag off, the app behaves exactly like the Phase 1–9 baseline. Enable them one at a time in `backend/.env`.
+Ten modular capabilities, **all OFF by default**. With every flag off, the app behaves exactly like the Phase 1–9 baseline. Enable them one at a time in `backend/.env`.
 
 | # | Capability | Flag | Default | What it does |
 |:-:|---|---|:-:|---|
@@ -180,6 +181,7 @@ Nine modular capabilities, **all OFF by default**. With every flag off, the app 
 | 7 | **Speed calibration** | `ROADGUARD_FLAG_SPEED_CALIBRATION` | OFF | 2-point scale or 4-point homography → estimated km/h (± error) |
 | 8 | **ANPR + privacy** | `ROADGUARD_FLAG_ANPR_PRIVACY` | OFF | Confirmed-only plate OCR, purge, retention, masked exports |
 | 9 | **Role-based authentication** | `ROADGUARD_FLAG_AUTH` | OFF | Argon2id + HS256 JWT login, RBAC (`admin`/`operator`/`viewer`), WS/media tickets |
+| 10 | **Two-way Telegram bot** | `ROADGUARD_FLAG_TELEGRAM_BOT` | OFF | Isolated long-polling bot (`getUpdates`), RBAC commands, reviewer buttons, `/report`, watcher |
 
 <details>
 <summary><b>1 · Frame &amp; signal inspection</b> &nbsp;<code>ROADGUARD_FLAG_INSPECT_MODE</code></summary>
@@ -259,6 +261,15 @@ Nine modular capabilities, **all OFF by default**. With every flag off, the app 
 - **How it works:** Enforces Argon2id login (`argon2-cffi`), HS256 JWT access tokens in browser memory, short-lived scoped tickets for WebSocket/media/download routes, brute-force `429 Retry-After` lockout, `/login` + `/users` UI, and `admin` / `operator` / `viewer` RBAC ([`auth/`](backend/app/auth/)).
 - **Limitations:** Requires `ROADGUARD_AUTH_SECRET` (`>= 32` chars) to start when enabled; application-level auth must still run behind HTTPS in production.
 - **Disable:** `ROADGUARD_FLAG_AUTH=false` (default).
+
+</details>
+
+<details>
+<summary><b>10 · Two-way Telegram bot</b> &nbsp;<code>ROADGUARD_FLAG_TELEGRAM_BOT</code></summary>
+
+- **How it works:** Runs an isolated background `getUpdates` long-polling worker, read-only incident watcher, and daily digest scheduler under [`backend/app/telegram_bot/`](backend/app/telegram_bot/), plus an admin console at `/telegram-bot`.
+- **Limitations:** Long polling has ~1–2s response latency, supports one active poller instance via DB lease, sleeps when hosted on free sleeping tiers (such as Hugging Face Spaces), obeys Telegram's ~1 msg/s per-chat and 20 MB download caps, and uses fixed templates/queries (never generative AI).
+- **Disable:** `ROADGUARD_FLAG_TELEGRAM_BOT=false` (default), then restart the backend.
 
 </details>
 
@@ -396,7 +407,7 @@ Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. **Never c
 | `DISCORD_WEBHOOK_URL` | `""` | Discord channel webhook URL (env-only; never saved to DB or sent to the UI) |
 | `ROADGUARD_FINETUNED_MODEL_PATH` | `data/models/accident_best.pt` | Custom YOLO weights when `ROADGUARD_FLAG_DUAL_DETECTOR=true` |
 | `ROADGUARD_PLATE_MODEL_PATH` | `data/models/plate_best.pt` | Plate YOLO weights when `ROADGUARD_FLAG_ANPR_PRIVACY=true` |
-| `ROADGUARD_FLAG_*` (9 flags) | `false` | See [Phase 10 feature flags](#phase-10-feature-flags) and [Authentication](#authentication) |
+| `ROADGUARD_FLAG_*` (10 flags) | `false` | See [Phase 10+ feature flags](#phase-10-feature-flags), [Authentication](#authentication), and [Two-way Telegram bot](#two-way-telegram-bot) |
 | `ROADGUARD_AUTH_SECRET` | `""` | Required (`>= 32` chars) when `ROADGUARD_FLAG_AUTH=true` |
 | `ROADGUARD_ACCESS_TOKEN_MINUTES` / `ROADGUARD_REFRESH_TOKEN_MINUTES` | `30` / `480` | Access JWT TTL and default refresh TTL (`ROADGUARD_REMEMBER_ME_DAYS=7`) |
 | `ROADGUARD_LOGIN_MAX_ATTEMPTS` / `ROADGUARD_LOGIN_LOCKOUT_SECONDS` | `5` / `900` | Failed logins before `429 Retry-After` lockout |
@@ -469,6 +480,61 @@ Optional role-based login (`ROADGUARD_FLAG_AUTH=true`, **OFF by default** so bas
 
 4. **Security notes & limitations:** Passwords use Argon2id (`argon2-cffi`); access JWTs stay in JS memory (short-lived scoped tickets authorize `/media/*`, downloads, and WebSockets); failed logins rate-limit per IP and username (`5` failures → 15 min `429 Retry-After`) with generic errors. This is **app-level authentication for a demonstration platform, not a substitute for HTTPS or a WAF** — always serve behind HTTPS in production and set explicit `CORS_ORIGINS`.
 
+## Two-way Telegram bot
+
+Optional interactive Telegram bot (`ROADGUARD_FLAG_TELEGRAM_BOT=true`, **OFF by default**) built as an **isolated add-on package** ([`backend/app/telegram_bot/`](backend/app/telegram_bot/)) so the existing detection pipeline, alerts sender, and core schemas remain untouched.
+
+1. **Isolation design (what was & was not touched):**
+   - **Untouched core (verified by [`scripts/verify_core_untouched.py`](scripts/verify_core_untouched.py)):** `app/detection/**`, `app/utils/telegram.py`, `app/utils/discord.py`, `app/db/models.py`, existing routers, existing migrations `0001`–`0008`, `evaluate.py`, and `training/**` have zero edits.
+   - **Add-on tables:** `telegram_users`, `telegram_chat_state`, `telegram_reports`, `telegram_bot_audit`, `telegram_offsets`, and `telegram_watcher_state` live in isolated migration [`0009_telegram_bot.sql`](backend/app/telegram_bot/migrations/0009_telegram_bot.sql) and run only when `ROADGUARD_FLAG_TELEGRAM_BOT=true`.
+   - **Notifications & reviews:** A separate read-only watcher polls `incidents` (excluding the primary alert chat ID and near-misses), attaches interactive Confirm / False alarm buttons for reviewers, and calls `history.change_status(...)` cleanly.
+2. **Roles (verified server-side on every message & button tap):**
+   - `unknown`: Refused with rate limiting; receives only their numeric chat ID so an admin can approve access in `/telegram-bot`.
+   - `subscriber`: Read-only queries, alert subscriptions, mutes, `/report`, danger-zone check, `/digest`, `/lang`, `/faq`.
+   - `reviewer`: All `subscriber` actions + `/pending` and inline **Confirm** / **False alarm** incident review buttons.
+   - `admin`: Approved via `/telegram-bot` UI (approve/block/remove users, masked audit log, test message, personal-data purge).
+3. **Command table:**
+
+| Command | Role | Purpose |
+|---|---|---|
+| `/start`, `/help`, `/menu` | All approved | Show chat ID & role, command list, or role-aware inline menu |
+| `/status`, `/today`, `/stats` | Subscriber+ | Flag/channel status (`SET`/`EMPTY`), daily/overall counts (near-misses separate) |
+| `/latest`, `/incident <id>`, `/snapshot <id>`, `/map <id>` | Subscriber+ | Incident detail (`"Not available"` / `"Not on the map"` fallbacks) & snapshot photo |
+| `/pending` | Reviewer+ | Last 5 pending incidents with interactive Confirm / False alarm buttons |
+| `/subscribe`, `/unsubscribe`, `/mute <30m\|2h\|off>`, `/unmute` | Subscriber+ | Per-chat alert subscription and temporary mute |
+| `/report` | Subscriber+ | 3-step report wizard (media → location → summary) |
+| `/dangerzone <lat> <lng>` or share location pin | Subscriber+ | Distance to nearest DBSCAN hotspot cluster (*statistical grouping only*) |
+| `/digest <on\|off>`, `/lang <en\|hi\|gu>`, `/faq`, `/cancel` | Subscriber+ | Daily summary schedule, offline fixed translations, fixed FAQ, cancel state |
+
+4. **User report flow & privacy:**
+   - `/report` validates photo/video magic bytes + OpenCV decode, enforces Telegram's 20 MB download limit, 120s video cap, SHA-256 duplicate rejection, and a 3 reports/hour rate limit.
+   - Submissions are stored strictly in `telegram_reports` as `"Unverified, user-submitted"`, never inserted into `incidents`, never auto-analyzed by YOLO, and cleared by retention/admin purge (`POST /api/telegram-bot/purge`).
+   - Audit logs store masked chat IDs (`***1234`) only, admin APIs use opaque hashes (`user_ref`) and never return tokens or raw chat IDs, and license plates are never included in replies unless `telegram_bot_include_plates=true` and `ROADGUARD_FLAG_ANPR_PRIVACY=true` for admins.
+5. **BotFather `/setcommands` template:**
+   ```text
+   start - Show your chat ID and role
+   menu - Open role-based interactive menu
+   status - System and alert channel status
+   latest - Latest confirmed incident
+   incident - Details for an incident ID
+   snapshot - Snapshot image for an incident ID
+   map - Map coordinates for an incident ID
+   today - Today's incident counts (UTC)
+   stats - Overall counts (near-misses separate)
+   pending - Review pending incidents (reviewers)
+   subscribe - Subscribe to alert notifications
+   unsubscribe - Unsubscribe from alert notifications
+   mute - Mute notifications (30m, 2h, off)
+   unmute - Resume notifications
+   report - Submit an unverified accident report
+   digest - Toggle daily summary (on or off)
+   lang - Switch language (en, hi, gu)
+   faq - View frequently asked questions
+   cancel - Reset current multi-step flow
+   help - List bot commands
+   ```
+6. **Known limitations:** Long-polling response latency (~1–2s), single active poller instance enforced via DB lease (`telegram_offsets`), free sleeping hosts (e.g. Hugging Face Spaces free tier) stop polling when asleep until awakened, Telegram Bot API ~1 msg/s per-chat and 20 MB file caps apply, and replies use fixed database queries/templates rather than generative AI.
+
 ## Privacy and ethics
 
 - **Data minimization:** plate strings from ANPR are personal data. ANPR is disabled by default.
@@ -503,9 +569,10 @@ An isolated, leakage-guarded YOLO training pipeline lives in [`training/`](train
 
 | Check | Command | Output |
 |---|---|---|
-| **Backend tests** | `cd backend && python -m pytest tests -q` | Uses an isolated temporary DB (`tests/conftest.py`), never `roadguard.db` |
-| **Frontend tests, types, build** | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` | `tsc --noEmit`, Vitest (`30` files / `392` tests), Vite build to `frontend/dist/` |
-| **CPU benchmark (1200 synthetic frames)** | `python backend/scripts/benchmark.py` | Stdout comparison: `211.24 ms` baseline vs `272.96 ms` inspect-mode ON (author's laptop) |
+| **Backend tests** | `cd backend && python -m pytest tests -q` | `188` tests using an isolated temporary DB (`tests/conftest.py`), never `roadguard.db` |
+| **Core isolation check** | `python scripts/verify_core_untouched.py` | Verifies SHA-256 digests of all `185` protected core files against `pre-telegram-bot` |
+| **Frontend tests, types, build** | `cd frontend && npm run lint && npm run typecheck && npm test && npm run build` | `tsc --noEmit`, Vitest (`31` files / `395` tests), Vite + SSR prerender to `frontend/dist/` |
+| **CPU benchmark (1200 synthetic frames)** | `python backend/scripts/benchmark.py` | `66.88 ms` (`17942.0 FPS`) with bot flag OFF vs `66.75 ms` (`17977.2 FPS`) with bot flag ON |
 | **Offline labelled-video evaluation** | `cd backend && python evaluate.py --dataset-dir ../data/eval_dataset --split test` | Writes `data/evaluation/latest.json` (`rules_only`, `rules_plus_near_miss`, `rules_plus_finetuned`) |
 
 > [!NOTE]
@@ -585,6 +652,15 @@ Windows 11 **Smart App Control** can block unsigned native `.pyd` / `.dll` files
 
 </details>
 
+<details>
+<summary><b>10 · Two-way Telegram bot</b> &nbsp;<code>ROADGUARD_FLAG_TELEGRAM_BOT</code></summary>
+
+- **How it works:** Runs an isolated background `getUpdates` long-polling worker, read-only incident watcher, and daily digest scheduler under [`backend/app/telegram_bot/`](backend/app/telegram_bot/), plus an admin console at `/telegram-bot`.
+- **Limitations:** Long polling has ~1–2s response latency, supports one active poller instance via DB lease, sleeps when hosted on free sleeping tiers (such as Hugging Face Spaces), obeys Telegram's ~1 msg/s per-chat and 20 MB download caps, and uses fixed templates/queries (never generative AI).
+- **Disable:** `ROADGUARD_FLAG_TELEGRAM_BOT=false` (default), then restart the backend.
+
+</details>
+
 <img src="assets/divider.svg" width="100%" alt="" />
 
 ## Project structure
@@ -593,9 +669,9 @@ Windows 11 **Smart App Control** can block unsigned native `.pyd` / `.dll` files
 roadguard-ai/
 ├── assets/                 # Animated SVGs (hero, pipeline, divider) and screenshots
 ├── backend/
-│   ├── app/                # FastAPI routers, auth/RBAC, detection engine, DB models/migrations, services
+│   ├── app/                # FastAPI routers, auth/RBAC, isolated telegram_bot/, detection engine, DB models/migrations
 │   ├── scripts/            # benchmark.py, download_test_clips.py, evaluate_on_labeled_videos.py
-│   ├── tests/              # Pytest unit, auth, migration, API, and WebSocket suites
+│   ├── tests/              # Pytest unit, auth, migration, API, WebSocket, and telegram_bot/ suites
 │   ├── .env.example        # Backend environment template
 │   ├── Dockerfile          # CPU Hugging Face Spaces / Docker image (port 7860)
 │   ├── evaluate.py         # Labelled-video evaluator -> data/evaluation/latest.json
@@ -608,13 +684,14 @@ roadguard-ai/
 ├── frontend/
 │   ├── public/
 │   ├── scripts/            # Build prerender helper
-│   ├── src/                # React + TypeScript pages (incl. Login, Users), components, hooks, tests
+│   ├── src/                # React + TypeScript pages (incl. Login, Users, TelegramBot), components, hooks, tests
 │   ├── package.json
 │   └── vercel.json
 ├── scripts/
 │   ├── create_admin.py
 │   ├── send_telegram_test.py
-│   └── telegram_find_chat_id.py
+│   ├── telegram_find_chat_id.py
+│   └── verify_core_untouched.py
 ├── training/               # Isolated YOLO training pipeline (see training/README.md)
 ├── .env.example
 ├── INTEGRATION_MAP.md
@@ -637,6 +714,7 @@ roadguard-ai/
 | P8 | 16 | ANPR + privacy controls | ✅ DONE | `p8-anpr-privacy` | 2026-12-22 |
 | P9 | 17+18 | Docs, `evaluate.py`, Vercel + Docker deploy | ✅ DONE | `p9-docs-eval-deploy` | 2026-12-22 |
 | P10 | Authentication | Argon2id + JWT auth, RBAC, `/login` & `/users` UI | ✅ DONE | `p10-auth-login` | 2026-12-23 |
+| P11 | Two-way bot | Isolated two-way Telegram bot + `/telegram-bot` Admin UI | ✅ DONE | `p11-telegram-bot` | 2026-12-27 |
 
 Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
@@ -690,6 +768,8 @@ This project's original source code is licensed under the **[MIT License](./LICE
 | `websockets` (`13.1` pinned / `16.1` installed) | WebSocket transport | BSD-3-Clause |
 | `imageio-ffmpeg` (`0.5.1` pinned / `0.6.0` installed) | Bundled `ffmpeg` wrapper for H.264 clips | BSD-2-Clause *(bundled `ffmpeg` carries its own FFmpeg license)* |
 | `psutil` (`6.0.0` pinned / `7.2.2` installed) | CPU usage telemetry | BSD-3-Clause |
+| `argon2-cffi` (`25.1.0`) | Argon2id password hashing (`ROADGUARD_FLAG_AUTH=true`) | MIT |
+| `PyJWT` (`2.8.0`) | HS256 JWT tokens & scoped tickets (`ROADGUARD_FLAG_AUTH=true`) | MIT |
 | `react` / `react-dom` (`^18.3.1`) | UI library | MIT |
 | `react-router-dom` (`^6.26.2`) | Client routing | MIT |
 | `framer-motion` (`^11.5.4`) | UI motion | MIT |

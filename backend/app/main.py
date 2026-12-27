@@ -24,8 +24,9 @@ from app.detection import anpr
 from app.jobs import job_manager
 from app.middleware import UploadSizeLimitMiddleware
 from app.routers import upload, incidents, analytics, settings, ws
-from app.routers import uploads, cameras, config_api, telegram_api, discord_api, anpr_api, auth, system, ws_jobs, demo, overview, reports, flags_api
+from app.routers import uploads, cameras, config_api, telegram_api, telegram_bot_router, discord_api, anpr_api, auth, system, ws_jobs, demo, overview, reports, flags_api
 from app.services import analysis_service
+from app.telegram_bot import manager as telegram_bot_manager
 
 
 def parse_cors_origins(raw: str | None = None, *, auth_enabled: bool | None = None) -> List[str]:
@@ -59,12 +60,16 @@ def on_startup(loop=None):
     job_manager.bind_event_loop(loop)
     analysis_service.mark_interrupted_uploads()   # jobs cut off by a restart are marked failed
     analysis_service.warm_up()                    # load YOLO in the background
+    telegram_bot_manager.start()                  # no-op unless ROADGUARD_FLAG_TELEGRAM_BOT is ON
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     on_startup(asyncio.get_running_loop())
-    yield
+    try:
+        yield
+    finally:
+        telegram_bot_manager.stop()
 
 
 app = FastAPI(
@@ -105,6 +110,7 @@ app.include_router(uploads.router)
 app.include_router(cameras.router)
 app.include_router(config_api.router)
 app.include_router(telegram_api.router)
+app.include_router(telegram_bot_router.router)
 app.include_router(system.router)
 app.include_router(ws_jobs.router)
 # --- Phase 4 ---

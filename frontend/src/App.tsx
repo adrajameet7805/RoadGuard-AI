@@ -23,6 +23,7 @@ const Analytics = lazy(() => import("@/pages/Analytics").then((m) => ({ default:
 const Reports = lazy(() => import("@/pages/Reports").then((m) => ({ default: m.Reports })));
 const Upload = lazy(() => import("@/pages/Upload").then((m) => ({ default: m.Upload })));
 const Settings = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
+const TelegramBot = lazy(() => import("@/pages/TelegramBot").then((m) => ({ default: m.TelegramBot })));
 const Users = lazy(() => import("@/pages/Users").then((m) => ({ default: m.Users })));
 const About = lazy(() => import("@/pages/About").then((m) => ({ default: m.About })));
 
@@ -76,6 +77,14 @@ export function App() {
             <Route
               path="/settings"
               element={<Suspense fallback={<RouteLoadingFallback />}><Settings /></Suspense>}
+            />
+            <Route
+              path="/telegram-bot"
+              element={
+                <ProtectedRoute requiredRole="admin">
+                  <Suspense fallback={<RouteLoadingFallback />}><TelegramBot /></Suspense>
+                </ProtectedRoute>
+              }
             />
             <Route
               path="/users"

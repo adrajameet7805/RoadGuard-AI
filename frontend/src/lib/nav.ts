@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Video, MapPinned, ListChecks, BarChart3, FileSpreadsheet, UploadCloud, Settings, LifeBuoy } from "lucide-react";
+import { LayoutDashboard, Video, MapPinned, ListChecks, BarChart3, FileSpreadsheet, UploadCloud, Settings, LifeBuoy, Bot } from "lucide-react";
 
 /**
  * nav.ts — the ONE list of pages. The sidebar, mobile drawer, breadcrumbs,
@@ -26,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/analytics", label: "Analytics", icon: BarChart3, group: "Manage", key: "a", keywords: ["charts", "precision", "recall", "trends"] },
   { to: "/reports", label: "Reports", icon: FileSpreadsheet, group: "Manage", key: "r", keywords: ["pdf", "csv", "export", "summary", "history"] },
   { to: "/settings", label: "Settings", icon: Settings, group: "System", key: "s", keywords: ["threshold", "telegram", "cameras", "theme"] },
+  { to: "/telegram-bot", label: "Telegram Bot", icon: Bot, group: "System", key: "t", keywords: ["telegram", "bot", "subscribers", "reports", "digest"] },
   { to: "/about", label: "Help & Documentation", icon: LifeBuoy, group: "System", key: "h", keywords: ["help", "docs", "faq", "about", "limitations"] },
 ];
 

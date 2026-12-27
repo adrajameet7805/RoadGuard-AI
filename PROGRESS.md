@@ -24,6 +24,7 @@
 | P8 | Ph16 | ANPR + privacy | P2 | DONE | `p8-anpr-privacy` | 2026-12-22 |
 | P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | DONE | `p9-docs-eval-deploy` | 2026-12-22 |
 | P10 | Authentication | Login, Argon2id/JWT auth, RBAC, `/login` & `/users` UI | All (P1–P9) | DONE | `p10-auth-login` | 2026-12-23 |
+| P11 | Two-way bot | Isolated two-way Telegram bot (`getUpdates`, watcher, reports, `/telegram-bot` UI) | — | DONE | `p11-telegram-bot` | 2026-12-27 |
 
 ## Telegram verification (2026-12-22)
 - Secret scan: repo & full `git log --all -p` clean (token present only in gitignored `backend/.env`).

@@ -1,0 +1,10 @@
+-- Down migration for 0009_telegram_bot.sql
+DROP TABLE IF EXISTS telegram_watcher_state;
+DROP TABLE IF EXISTS telegram_offsets;
+DROP INDEX IF EXISTS ix_telegram_bot_audit_created_at;
+DROP TABLE IF EXISTS telegram_bot_audit;
+DROP INDEX IF EXISTS ix_telegram_reports_hash_time;
+DROP INDEX IF EXISTS ix_telegram_reports_sha;
+DROP TABLE IF EXISTS telegram_reports;
+DROP TABLE IF EXISTS telegram_chat_state;
+DROP TABLE IF EXISTS telegram_users;
