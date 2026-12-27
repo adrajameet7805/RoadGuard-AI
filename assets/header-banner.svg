@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="RoadGuard AI — Explainable CPU-Only Road Accident Detection &amp; Traffic Intelligence">
+  <defs>
+    <linearGradient id="hdr-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="hdr-wave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="hdr-glow" cx="82%" cy="22%" r="45%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="hdr-clip">
+      <rect width="1200" height="220" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#hdr-clip)">
+    <rect width="1200" height="220" fill="url(#hdr-bg)"/>
+    <rect width="1200" height="220" fill="url(#hdr-glow)"/>
+
+    <!-- Subtle radar/grid accents -->
+    <g stroke="#38bdf8" stroke-opacity="0.12" stroke-width="1">
+      <line x1="0" y1="55" x2="1200" y2="55"/>
+      <line x1="0" y1="110" x2="1200" y2="110"/>
+      <line x1="0" y1="165" x2="1200" y2="165"/>
+      <line x1="200" y1="0" x2="200" y2="220"/>
+      <line x1="1000" y1="0" x2="1000" y2="220"/>
+    </g>
+
+    <!-- Animated bottom wave layers -->
+    <path d="M0,175 C240,145 420,205 660,172 C900,140 1050,192 1200,168 L1200,220 L0,220 Z" fill="#0b1220" fill-opacity="0.45">
+      <animate attributeName="d" dur="8s" repeatCount="indefinite"
+        values="M0,175 C240,145 420,205 660,172 C900,140 1050,192 1200,168 L1200,220 L0,220 Z;
+                M0,168 C260,202 460,142 700,178 C920,208 1080,152 1200,176 L1200,220 L0,220 Z;
+                M0,175 C240,145 420,205 660,172 C900,140 1050,192 1200,168 L1200,220 L0,220 Z"/>
+    </path>
+    <path d="M0,188 C280,168 480,210 760,184 C980,164 1100,198 1200,184 L1200,220 L0,220 Z" fill="url(#hdr-wave)">
+      <animate attributeName="d" dur="6s" repeatCount="indefinite"
+        values="M0,188 C280,168 480,210 760,184 C980,164 1100,198 1200,184 L1200,220 L0,220 Z;
+                M0,184 C240,210 520,162 780,192 C990,214 1120,170 1200,190 L1200,220 L0,220 Z;
+                M0,188 C280,168 480,210 760,184 C980,164 1100,198 1200,184 L1200,220 L0,220 Z"/>
+    </path>
+
+    <!-- Live telemetry pulse pill -->
+    <g transform="translate(524, 24)">
+      <rect x="0" y="0" width="152" height="24" rx="12" fill="#0b1220" fill-opacity="0.72" stroke="#38bdf8" stroke-opacity="0.45"/>
+      <circle cx="18" cy="12" r="4.5" fill="#22c55e">
+        <animate attributeName="opacity" values="1;0.3;1" dur="1.6s" repeatCount="indefinite"/>
+      </circle>
+      <text x="86" y="16" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2" fill="#e2e8f0">100% OPEN SOURCE</text>
+    </g>
+
+    <!-- Title & Subtitle -->
+    <text x="600" y="106" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="56" font-weight="800" fill="#f8fafc" letter-spacing="-0.5">RoadGuard AI</text>
+    <text x="600" y="142" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="500" fill="#cbd5e1">Explainable CPU-Only Road Accident Detection &amp; Traffic Intelligence</text>
+  </g>
+</svg>

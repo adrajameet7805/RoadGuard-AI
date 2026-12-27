@@ -2,27 +2,27 @@
 
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:1e293b,100:0284c7&height=210&section=header&text=RoadGuard%20AI&fontSize=56&fontColor=f8fafc&animation=fadeIn&fontAlignY=38&desc=Explainable%20CPU-Only%20Road%20Accident%20Detection%20%26%20Traffic%20Intelligence&descAlignY=62&descSize=16" alt="RoadGuard AI header banner" width="100%" />
+<img src="assets/header-banner.svg" alt="RoadGuard AI — Explainable CPU-Only Road Accident Detection and Traffic Intelligence" width="100%" />
+
+<br/>
 
 <a href="https://github.com/adrajameet7805/RoadGuard-AI">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=21&duration=3000&pause=900&color=38BDF8&center=true&vCenter=true&width=760&lines=Explainable+Multi-Signal+Accident+Detection;Runs+on+a+Normal+Laptop+CPU;Upload%2C+Webcam+and+Evidence+Clips;8+Feature+Flags%2C+All+OFF+by+Default;Zero+Paid+APIs+%7C+100%25+Open+Source" alt="RoadGuard AI typing tagline" />
+  <img src="assets/tagline.svg" alt="Explainable Multi-Signal Accident Detection · Runs on a Normal Laptop CPU · 9 Feature Flags All OFF by Default" width="760" />
 </a>
 
 <br/><br/>
 
-<img src="https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10-3.12" />
-<img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-<img src="https://img.shields.io/badge/React-18%20%2B%20TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=0f172a" alt="React 18 and TypeScript" />
-<img src="https://img.shields.io/badge/YOLOv8-Ultralytics-111827?style=for-the-badge&logo=yolo&logoColor=white" alt="YOLOv8" />
-<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="License: MIT" /></a>
+<img src="https://img.shields.io/badge/Python-3.10--3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10-3.12" />
+<img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+<img src="https://img.shields.io/badge/React_18-TypeScript-61DAFB?style=flat-square&logo=react&logoColor=0f172a" alt="React 18 and TypeScript" />
+<img src="https://img.shields.io/badge/YOLOv8-Ultralytics-111827?style=flat-square&logo=yolo&logoColor=white" alt="YOLOv8" />
+<a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License: MIT" /></a>
 
-<br/>
-
-<img src="https://img.shields.io/github/stars/adrajameet7805/RoadGuard-AI?style=for-the-badge&logo=github&color=0284c7" alt="GitHub stars" />
-<img src="https://img.shields.io/github/forks/adrajameet7805/RoadGuard-AI?style=for-the-badge&logo=github&color=0284c7" alt="GitHub forks" />
-<img src="https://img.shields.io/github/issues/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="GitHub issues" />
-<img src="https://img.shields.io/github/last-commit/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="Last commit" />
-<img src="https://img.shields.io/github/repo-size/adrajameet7805/RoadGuard-AI?style=for-the-badge&color=0284c7" alt="Repository size" />
+<img src="https://img.shields.io/github/stars/adrajameet7805/RoadGuard-AI?style=flat-square&logo=github&color=0284c7" alt="GitHub stars" />
+<img src="https://img.shields.io/github/forks/adrajameet7805/RoadGuard-AI?style=flat-square&logo=github&color=0284c7" alt="GitHub forks" />
+<img src="https://img.shields.io/github/issues/adrajameet7805/RoadGuard-AI?style=flat-square&color=0284c7" alt="GitHub issues" />
+<img src="https://img.shields.io/github/last-commit/adrajameet7805/RoadGuard-AI?style=flat-square&color=0284c7" alt="Last commit" />
+<img src="https://img.shields.io/github/repo-size/adrajameet7805/RoadGuard-AI?style=flat-square&color=0284c7" alt="Repository size" />
 
 <br/><br/>
 
@@ -253,12 +253,31 @@ Nine modular capabilities, **all OFF by default**. With every flag off, the app 
 
 </details>
 
+<details>
+<summary><b>9 · Role-based authentication</b> &nbsp;<code>ROADGUARD_FLAG_AUTH</code></summary>
+
+- **How it works:** Enforces Argon2id login (`argon2-cffi`), HS256 JWT access tokens in browser memory, short-lived scoped tickets for WebSocket/media/download routes, brute-force `429 Retry-After` lockout, `/login` + `/users` UI, and `admin` / `operator` / `viewer` RBAC ([`auth/`](backend/app/auth/)).
+- **Limitations:** Requires `ROADGUARD_AUTH_SECRET` (`>= 32` chars) to start when enabled; application-level auth must still run behind HTTPS in production.
+- **Disable:** `ROADGUARD_FLAG_AUTH=false` (default).
+
+</details>
+
 <img src="assets/divider.svg" width="100%" alt="" />
 
 ## Tech stack
 
 <div align="center">
-  <img src="https://skillicons.dev/icons?i=python,fastapi,react,ts,vite,tailwind,sqlite,opencv,pytorch,docker,vercel,git,github" alt="Tech stack icons" />
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/OpenCV-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white" alt="OpenCV" />
+  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" alt="PyTorch" />
+  <img src="https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 18" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
 </div>
 
 <br/>
@@ -596,24 +615,20 @@ Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
 ## Screenshots
 
-Existing synthetic-clip UI captures are in [`docs/screenshots/`](docs/screenshots/README.md). To show real footage here, add these files to `assets/` and uncomment the gallery below:
+UI captures from the built-in simulated demo (`SIMULATED DEMO - NOT REAL FOOTAGE`; full gallery in [`docs/screenshots/`](docs/screenshots/README.md)):
 
-`login.png` · `users.png` · `dashboard.png` · `live-monitoring.png` · `incidents.png` · `incident-map.png` · `analytics.png` · `settings.png`
-
-<!--
 <table>
   <tr>
-    <td><img src="assets/dashboard.png" alt="Dashboard" /></td>
-    <td><img src="assets/live-monitoring.png" alt="Live monitoring" /></td>
-    <td><img src="assets/incidents.png" alt="Incidents" /></td>
+    <td width="50%" align="center"><img src="docs/screenshots/phase4-overview.png" alt="Overview Dashboard" /><br/><sub><b>Overview Dashboard</b></sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/phase4-live-review.png" alt="Live Monitoring and Review" /><br/><sub><b>Live Monitoring &amp; Review</b></sub></td>
   </tr>
   <tr>
-    <td><img src="assets/incident-map.png" alt="Incident map" /></td>
-    <td><img src="assets/analytics.png" alt="Analytics" /></td>
-    <td><img src="assets/settings.png" alt="Settings" /></td>
+    <td width="50%" align="center"><img src="docs/screenshots/phase4-alert-countdown.png" alt="Incident Alert Countdown" /><br/><sub><b>Human-in-the-Loop Alert Countdown</b></sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/phase4-webcam.png" alt="Live Webcam Feed" /><br/><sub><b>Webcam Detection Stream</b></sub></td>
   </tr>
 </table>
--->
+
+<sub>To replace these with real-footage captures, add `dashboard.png`, `live-monitoring.png`, `incidents.png`, `incident-map.png`, `analytics.png`, `settings.png`, `login.png`, and `users.png` to `assets/` and link them here.</sub>
 
 ## Contributing
 
@@ -671,17 +686,13 @@ This project's original source code is licensed under the **[MIT License](./LICE
 
 <div align="center">
 
-<a href="https://star-history.com/#adrajameet7805/RoadGuard-AI&Date">
-  <img src="https://api.star-history.com/svg?repos=adrajameet7805/RoadGuard-AI&amp;type=Date" alt="Star history chart" width="640" />
-</a>
-
-<br/><br/>
-
 <h3>Built by <a href="https://github.com/adrajameet7805">Meet Adraja</a></h3>
 <p>If RoadGuard AI helped you, please star the <a href="https://github.com/adrajameet7805/RoadGuard-AI">repo</a> ⭐</p>
 
 <a href="#top">↑ Back to top</a>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0284c7,50:1e293b,100:0f172a&height=110&section=footer" alt="Footer wave" width="100%" />
+<br/><br/>
+
+<img src="assets/footer-wave.svg" alt="Footer wave" width="100%" />
 
 </div>

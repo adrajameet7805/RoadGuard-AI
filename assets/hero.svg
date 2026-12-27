@@ -32,7 +32,7 @@
     <rect x="60" y="172" width="180" height="32" rx="16" fill="#0f2a44" stroke="#1d4ed8" stroke-opacity="0.6"/>
     <text x="150" y="193" text-anchor="middle">4 transparent rules</text>
     <rect x="252" y="172" width="270" height="32" rx="16" fill="#0f2a44" stroke="#1d4ed8" stroke-opacity="0.6"/>
-    <text x="387" y="193" text-anchor="middle">8 feature flags · OFF by default</text>
+    <text x="387" y="193" text-anchor="middle">9 feature flags · OFF by default</text>
     <rect x="534" y="172" width="124" height="32" rx="16" fill="#0f2a44" stroke="#1d4ed8" stroke-opacity="0.6"/>
     <text x="596" y="193" text-anchor="middle">0 paid APIs</text>
   </g>

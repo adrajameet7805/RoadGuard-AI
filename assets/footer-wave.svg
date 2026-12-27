@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 110" width="1200" height="110" role="presentation" aria-hidden="true">
+  <defs>
+    <linearGradient id="ftr-bg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <clipPath id="ftr-clip">
+      <rect width="1200" height="110" rx="14"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#ftr-clip)">
+    <rect width="1200" height="110" fill="#0b1220" fill-opacity="0.12"/>
+    <path d="M0,44 C260,8 480,76 740,36 C960,6 1090,64 1200,32 L1200,110 L0,110 Z" fill="url(#ftr-bg)">
+      <animate attributeName="d" dur="8s" repeatCount="indefinite"
+        values="M0,44 C260,8 480,76 740,36 C960,6 1090,64 1200,32 L1200,110 L0,110 Z;
+                M0,34 C290,74 510,12 770,48 C980,74 1110,16 1200,44 L1200,110 L0,110 Z;
+                M0,44 C260,8 480,76 740,36 C960,6 1090,64 1200,32 L1200,110 L0,110 Z"/>
+    </path>
+  </g>
+</svg>

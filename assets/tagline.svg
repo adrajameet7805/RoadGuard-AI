@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 40" width="760" height="40" role="img" aria-label="RoadGuard AI highlights">
+  <style>
+    .line {
+      font-family: Inter, 'Segoe UI', Helvetica, Arial, sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      fill: #38bdf8;
+      opacity: 0;
+    }
+    .l1 { animation: cycle 15s infinite 0s; }
+    .l2 { animation: cycle 15s infinite 3s; }
+    .l3 { animation: cycle 15s infinite 6s; }
+    .l4 { animation: cycle 15s infinite 9s; }
+    .l5 { animation: cycle 15s infinite 12s; }
+    @keyframes cycle {
+      0% { opacity: 0; transform: translateY(6px); }
+      4% { opacity: 1; transform: translateY(0); }
+      18% { opacity: 1; transform: translateY(0); }
+      22% { opacity: 0; transform: translateY(-6px); }
+      100% { opacity: 0; }
+    }
+  </style>
+  <text x="380" y="27" text-anchor="middle" class="line l1">Explainable Multi-Signal Accident Detection</text>
+  <text x="380" y="27" text-anchor="middle" class="line l2">Runs on a Normal Laptop CPU</text>
+  <text x="380" y="27" text-anchor="middle" class="line l3">Upload, Webcam &amp; ~10s H.264 Evidence Clips</text>
+  <text x="380" y="27" text-anchor="middle" class="line l4">9 Feature Flags · All OFF by Default</text>
+  <text x="380" y="27" text-anchor="middle" class="line l5">Zero Paid APIs | 100% Open Source</text>
+</svg>
