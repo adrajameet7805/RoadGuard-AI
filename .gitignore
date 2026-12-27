@@ -9,6 +9,8 @@ venv/
 build/
 *.db
 *.db.bak*
+*.db.*.bak
+*.bak
 *.sqlite
 *.sqlite3
 *.pt

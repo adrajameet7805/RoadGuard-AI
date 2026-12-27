@@ -14,7 +14,7 @@ while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
     *.env.example) ;;
-    *.env|*.env.*|*/.env|*/.env.*|*.db|*.db.bak*|*.sqlite|*.sqlite3)
+    *.env|*.env.*|*/.env|*/.env.*|*.db|*.db.bak*|*.db.*.bak|*.bak|*.sqlite|*.sqlite3)
       echo "ERROR [pre-commit]: Refusing to commit sensitive/runtime file: $f" >&2
       exit 1
       ;;
@@ -37,6 +37,15 @@ if echo "$added_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-
   non_test_diff="$(git diff --cached --unified=0 -- . ':(exclude)backend/tests/*' ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' || true)"
   if echo "$non_test_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+'; then
     echo "ERROR [pre-commit]: Possible Discord webhook URL detected in staged diff. Commit aborted." >&2
+    exit 1
+  fi
+fi
+
+# 3) Block literal Telegram chat ID / token / webhook / auth-secret assignments outside tests/examples
+non_test_non_example="$(git diff --cached --unified=0 -- . ':(exclude)backend/tests/*' ':(exclude).githooks/pre-commit' ':(exclude)*.env.example' | grep '^+' | grep -v '^+++' || true)"
+if echo "$non_test_non_example" | grep -Eiq '(TELEGRAM_BOT_TOKEN|TELEGRAM_CHAT_ID|DISCORD_WEBHOOK_URL|ROADGUARD_AUTH_SECRET)\s*=\s*["'\'']?[0-9A-Za-z:_-]{5,}'; then
+  if ! echo "$non_test_non_example" | grep -Eiq '(your-|example|placeholder|dummy|fake|<|export )'; then
+    echo "ERROR [pre-commit]: Possible literal credential assignment detected in staged diff. Commit aborted." >&2
     exit 1
   fi
 fi
