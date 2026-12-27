@@ -115,3 +115,7 @@ export function useIncidentFeed(): FeedValue {
   if (!ctx) throw new Error("useIncidentFeed must be used inside <IncidentFeedProvider>");
   return ctx;
 }
+
+export function useOptionalIncidentFeed(): FeedValue | null {
+  return useContext(FeedContext);
+}

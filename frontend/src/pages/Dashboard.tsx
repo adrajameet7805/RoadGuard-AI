@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Film, ShieldAlert, Siren, Target, TriangleAlert } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Film, ShieldAlert, Siren, Target, UploadCloud } from "lucide-react";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SeverityDonut } from "@/components/charts/SeverityDonut";
 import { IncidentsTimeline } from "@/components/charts/IncidentsTimeline";
@@ -22,12 +23,12 @@ import { cn } from "@/lib/cn";
 function Kpi({ label, value, hint, icon: Icon, tone }: { label: string; value: string; hint?: string; icon: LucideIcon; tone?: "danger" | "success" }) {
   const missing = value === "Not available";
   return (
-    <Card>
+    <Card className="transition-colors duration-150 hover:border-line-strong">
       <div className="flex items-start justify-between">
         <span className="text-sm text-fg-2">{label}</span>
         <Icon className="size-4 text-muted" aria-hidden="true" />
       </div>
-      <p className={cn("numeric mt-2 font-semibold", missing ? "text-base text-muted" : "text-2xl", !missing && tone === "danger" && "text-danger-text", !missing && tone === "success" && "text-success-text")}>{value}</p>
+      <p className={cn("numeric tabular-nums mt-2 font-semibold", missing ? "text-base text-muted" : "text-2xl", !missing && tone === "danger" && "text-danger-text", !missing && tone === "success" && "text-success-text")}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </Card>
   );
@@ -102,18 +103,32 @@ export function Dashboard() {
   const { data: o, loading, error, refetch } = useOverview(includeSample);
 
   const header = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold">Overview</h1>
-        <p className="mt-1 text-sm text-fg-2">What RoadGuard AI has detected, how it is performing, and what needs review.</p>
-      </div>
-      {o && o.sample.incidents + o.sample.uploads > 0 && (
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-2">
-          <input type="checkbox" checked={!includeSample} onChange={(e) => setIncludeSample(!e.target.checked)} className="size-4" />
-          Hide sample data
-        </label>
-      )}
-    </div>
+    <PageHeader
+      title="Overview"
+      description="What RoadGuard AI has detected, how it is performing, and what needs review."
+      actions={
+        <div className="flex flex-wrap items-center gap-3">
+          {o && o.sample.incidents + o.sample.uploads > 0 && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-2">
+              <input type="checkbox" checked={!includeSample} onChange={(e) => setIncludeSample(!e.target.checked)} className="size-4" />
+              Hide sample data
+            </label>
+          )}
+          <Link
+            to="/review-queue"
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-ink-border bg-ink-700 px-3 text-xs font-medium text-text-primary transition-colors hover:bg-ink-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ClipboardCheck className="size-3.5" aria-hidden="true" /> Review queue
+          </Link>
+          <Link
+            to="/upload"
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-3 text-xs font-medium text-primary-fg transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <UploadCloud className="size-3.5" aria-hidden="true" /> Analyze clip
+          </Link>
+        </div>
+      }
+    />
   );
 
   if (loading && !o) {
@@ -121,7 +136,11 @@ export function Dashboard() {
       <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading overview">
         {header}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>
-        <Skeleton className="h-80" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-72 lg:col-span-2" />
+          <Skeleton className="h-72" />
+        </div>
+        <Skeleton className="h-64" />
       </div>
     );
   }
@@ -129,12 +148,12 @@ export function Dashboard() {
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <Card role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-          <TriangleAlert className="size-6 text-danger-text" aria-hidden="true" />
-          <h2 className="text-base font-semibold">The overview could not be loaded</h2>
-          <p className="max-w-md text-sm text-fg-2">{error}. Check that the backend is running on port 8000.</p>
-          <Button onClick={() => void refetch()}>Try again</Button>
-        </Card>
+        <ErrorState
+          title="The overview could not be loaded"
+          reason={`${error}. Check that the backend is running on port 8000.`}
+          onRetry={() => void refetch()}
+          retryLabel="Try again"
+        />
       </div>
     );
   }
@@ -168,6 +187,38 @@ export function Dashboard() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader><CardTitle>Recent alerts</CardTitle>
+            <Link to="/incidents" className="flex items-center gap-1 rounded-sm text-sm text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">View all <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+          </CardHeader>
+          {o.recent.length === 0 ? <p className="py-8 text-center text-sm text-muted">No incidents yet. Alerts appear here as soon as one is detected.</p> : (
+            <ul className="divide-y divide-line">
+              {o.recent.map((i) => {
+                const a = fromIncident(i);
+                return (
+                  <li key={i.id}>
+                    <Link to={`/incidents?open=${i.id}`} className="-mx-2 flex items-center gap-4 rounded-sm px-2 py-3 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      {a.snapshotUrl
+                        ? <img src={a.snapshotUrl} alt="" width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded bg-elevated object-cover" />
+                        : <span className="size-10 shrink-0 rounded bg-elevated" aria-hidden="true" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-fg">{a.shortLabel}</span>
+                        <span className="block truncate text-xs text-muted">{i.location_label || i.video_source || "No location"} · {timeAgo(i.created_at)}</span>
+                      </span>
+                      {a.isSample && <SampleBadge className="hidden sm:inline-flex" />}
+                      <Badge severity={i.severity}>{i.severity}</Badge>
+                      <Badge status={i.status} className="hidden sm:inline-flex" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+        <HealthCard />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2"><OverviewLivePanel upload={o.latest_upload} /></div>
         <Card>
           <CardHeader><CardTitle>Severity distribution</CardTitle></CardHeader>
@@ -197,38 +248,6 @@ export function Dashboard() {
             <figure aria-label={hourDescription}><PeakHoursBar data={o.hourly} /><figcaption className="mt-2 text-xs text-muted">{o.hourly_basis}</figcaption></figure>
           )}
         </Card>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Recent alerts</CardTitle>
-            <Link to="/incidents" className="flex items-center gap-1 text-sm text-primary-text hover:underline">View all <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
-          </CardHeader>
-          {o.recent.length === 0 ? <p className="py-8 text-center text-sm text-muted">No incidents yet. Alerts appear here as soon as one is detected.</p> : (
-            <ul className="divide-y divide-line">
-              {o.recent.map((i) => {
-                const a = fromIncident(i);
-                return (
-                  <li key={i.id}>
-                    <Link to={`/incidents?open=${i.id}`} className="-mx-2 flex items-center gap-4 rounded-sm px-2 py-3 hover:bg-hover">
-                      {a.snapshotUrl
-                        ? <img src={a.snapshotUrl} alt="" width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded bg-elevated object-cover" />
-                        : <span className="size-10 shrink-0 rounded bg-elevated" aria-hidden="true" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-fg">{a.shortLabel}</span>
-                        <span className="block truncate text-xs text-muted">{i.location_label || i.video_source || "No location"} · {timeAgo(i.created_at)}</span>
-                      </span>
-                      {a.isSample && <SampleBadge className="hidden sm:inline-flex" />}
-                      <Badge severity={i.severity}>{i.severity}</Badge>
-                      <Badge status={i.status} className="hidden sm:inline-flex" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-        <HealthCard />
       </div>
 
       <Performance o={o} />

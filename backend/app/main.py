@@ -24,7 +24,7 @@ from app.detection import anpr
 from app.jobs import job_manager
 from app.middleware import UploadSizeLimitMiddleware
 from app.routers import upload, incidents, analytics, settings, ws
-from app.routers import uploads, cameras, config_api, telegram_api, telegram_bot_router, discord_api, anpr_api, auth, system, ws_jobs, demo, overview, reports, flags_api
+from app.routers import uploads, cameras, config_api, telegram_api, telegram_bot_router, discord_api, anpr_api, auth, system, ws_jobs, demo, overview, reports, flags_api, ops_api
 from app.services import analysis_service
 from app.telegram_bot import manager as telegram_bot_manager
 
@@ -120,6 +120,7 @@ app.include_router(overview.router)
 app.include_router(reports.router)
 # --- Phase 10+ ---
 app.include_router(flags_api.router)
+app.include_router(ops_api.router)
 app.include_router(discord_api.router)
 app.include_router(anpr_api.router)
 app.include_router(auth.router)

@@ -33,8 +33,8 @@ export function MobileNav({ open, onClose }: Props) {
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <nav aria-label="Mobile navigation" className="flex flex-1 flex-col gap-6 overflow-y-auto">
-          <NavList groups={["Monitor", "Manage", "System"]} onNavigate={onClose} />
+        <nav aria-label="Mobile navigation" className="flex flex-1 flex-col gap-5 overflow-y-auto">
+          <NavList groups={["Monitor", "Review", "Analyze", "Manage", "System"]} onNavigate={onClose} />
         </nav>
       </div>
     </div>,

@@ -700,6 +700,40 @@ roadguard-ai/
 └── README.md
 ```
 
+## Navigation, pages and design system
+
+### Grouped Sidebar & Pages
+
+Navigation is grouped into **Monitor**, **Review**, **Analyze**, **Manage**, and **System** (`frontend/src/lib/nav.ts`) with collapsible rail persistence, `Ctrl+K` command palette search (sending Bearer auth tokens when enabled), live pending review & failing alert channel badges, mobile focus-trapped drawer (`Esc` closes), role gating when auth is enabled, and disabled lock hints when a feature flag is OFF.
+
+| Group | Page | Route | Data Source | Feature Flag | Limitations / Honest Notes |
+|---|---|---|---|---|---|
+| **Monitor** | Overview | `/dashboard` | `/api/overview`, `/api/system/health` | — | Sample counts separated; missing FPS shows `"Not available"` |
+| **Monitor** | Live Monitoring | `/live` | `/api/uploads/{id}`, `/ws/jobs/{id}` | — | Simulated demo marked `SIMULATED DEMO` + `Sample data` |
+| **Review** | Review Queue | `/review-queue` | `/api/incidents?status=pending_review` | — | Human triage only (`Confirm` / `False alarm`) |
+| **Review** | Near-Misses | `/near-misses` | `/api/incidents?event_type=near_miss` | `ROADGUARD_FLAG_NEAR_MISS` | Separate log; excluded from confirmed accident totals |
+| **Analyze** | Incident Map | `/map` | `/api/incidents/map`, `/api/cameras` | — | Requires real GPS coordinates; unlocated events omitted |
+| **Analyze** | Hotspots | `/hotspots` | `/api/analytics/hotspots` | `ROADGUARD_FLAG_DBSCAN_CLUSTERING` | Statistical groupings only; grid fallback below minimum sample threshold |
+| **Analyze** | Analytics | `/analytics` | `/api/analytics/*` | — | Detection timestamp, not recording time |
+| **Analyze** | Evaluation | `/evaluation` | `/api/analytics/evaluation` | — | Reads `data/evaluation/latest.json`; `"Not measured"` until `evaluate.py` runs |
+| **Manage** | Upload & Analyze | `/upload` | `POST /api/uploads` | — | CPU-bound video processing |
+| **Manage** | Incidents | `/incidents` | `/api/incidents`, `/api/incidents/{id}/history` | — | Probable causes marked `"Unverified, auto-generated"` |
+| **Manage** | Reports | `/reports` | `/api/reports`, export endpoints | — | Exports reflect confirmed/stored records only; plates masked by default |
+| **Manage** | Cameras | `/cameras` | `/api/cameras`, `/api/cameras/{id}/calibration` | `ROADGUARD_FLAG_SPEED_CALIBRATION` | Speed labeled `"Estimated speed (+/- error), valid near the calibrated area only"` |
+| **Manage** | Alerts Center | `/alerts` | `/api/telegram/status`, `/api/discord/status`, `/api/ops/alerts-history` | `ROADGUARD_FLAG_DISCORD_ALERTS` | Secrets masked server-side; near-miss alerts OFF by default |
+| **Manage** | System Health | `/system-health` | `/api/system/health`, `/api/ops/telemetry`, `/api/flags` | — | FPS `"Not available"` before first job |
+| **Manage** | Audit Log | `/audit-log` | `/api/ops/audit-log` | — | Tokens, webhooks & plates scrubbed (`[REDACTED]` / `[MASKED_PLATE]`) |
+| **Manage** | Privacy | `/privacy` | `/api/incidents`, `/api/anpr/purge*` | `ROADGUARD_FLAG_ANPR_PRIVACY` | `admin` role when auth ON; renders `plate_masked` only |
+| **Manage** | Users | `/users` | `/api/auth/users` | `ROADGUARD_FLAG_AUTH` | `admin` role only |
+| **System** | Settings | `/settings` | `/api/config`, `/api/flags` | — | Sticky unsaved-changes bar; tokens write-only |
+| **System** | Telegram Bot | `/telegram-bot` | `/api/telegram-bot/*` | `ROADGUARD_FLAG_TELEGRAM_BOT` | `admin` role when auth ON; chat IDs masked |
+| **System** | Help & Documentation | `/about` | Static rules & honest scope | — | Documents rule weights and domain-shift limits |
+
+### Design System Tokens & Primitives
+
+- **Theme tokens** (`frontend/src/styles/tokens.css`, `frontend/tailwind.config.js`): dark & light CSS RGB channel variables (`--c-bg`, `--c-sidebar`, `--c-card`, `--c-elevated`, `--c-hover`, `--c-primary`, `--c-danger`, `--c-warning`, `--c-success`, `--c-info` and WCAG AA `*-text` pairs) verified at $\ge 4.5:1$ contrast by `tokens.test.ts` and `primitives.test.tsx`. Theme preference (`dark` / `light` / `system`) is applied pre-paint cleanly without SSR errors.
+- **Shared primitives** (`frontend/src/components/ui/` & `frontend/src/components/`): `PageHeader`, `StatCard`, `StatusBadge`, `EmptyState`, `ErrorState`, `Skeleton`, `Toast`, `ConfirmDialog`, `DataTable`, `Tooltip`, `Kbd`, `HonestLabel`, `ErrorBoundary`, and `NotFound`. All transitions honor `prefers-reduced-motion`.
+
 ## Roadmap
 
 | Part | Phase | Scope | Status | Git tag | Date |
@@ -715,6 +749,8 @@ roadguard-ai/
 | P9 | 17+18 | Docs, `evaluate.py`, Vercel + Docker deploy | ✅ DONE | `p9-docs-eval-deploy` | 2026-12-22 |
 | P10 | Authentication | Argon2id + JWT auth, RBAC, `/login` & `/users` UI | ✅ DONE | `p10-auth-login` | 2026-12-23 |
 | P11 | Two-way bot | Isolated two-way Telegram bot + `/telegram-bot` Admin UI | ✅ DONE | `p11-telegram-bot` | 2026-12-27 |
+| P12 | Sidebar & pages | Grouped sidebar, palette auth, 9 operational/analytics pages | ✅ DONE | `p12-sidebar-pages` | 2026-12-27 |
+| P13 | Tier 2 UX polish | Design tokens, primitives, Overview/Incidents/Settings/Live polish | ✅ DONE | `p13-ux-polish` | 2026-12-27 |
 
 Source of truth: [`PROGRESS.md`](PROGRESS.md).
 
@@ -733,7 +769,7 @@ UI captures from the built-in simulated demo (`SIMULATED DEMO - NOT REAL FOOTAGE
   </tr>
 </table>
 
-<sub>To replace these with real-footage captures, add `dashboard.png`, `live-monitoring.png`, `incidents.png`, `incident-map.png`, `analytics.png`, `settings.png`, `login.png`, and `users.png` to `assets/` and link them here.</sub>
+<sub>To replace these with real-footage captures, add `dashboard.png`, `live-monitoring.png`, `incidents.png`, `incident-map.png`, `analytics.png`, `settings.png`, `login.png`, `users.png`, `review-queue.png`, `hotspots.png`, `cameras.png`, `alerts-center.png`, `system-health.png`, `audit-log.png`, `evaluation.png`, and `privacy.png` to `assets/` and link them here.</sub>
 
 ## Contributing
 

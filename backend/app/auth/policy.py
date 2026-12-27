@@ -61,6 +61,8 @@ def required_role_for_request(method: str, path: str) -> Optional[str]:
         return "admin"
     if path.startswith("/api/system"):
         return "viewer" if (m == "GET" and path == "/api/system/health") else "admin"
+    if path.startswith("/api/ops"):
+        return "viewer" if m == "GET" else "admin"
     if path.startswith(("/api/config", "/api/settings")):
         return "viewer" if m == "GET" else "admin"
     if path.startswith(("/api/telegram", "/api/discord")):

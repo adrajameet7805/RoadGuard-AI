@@ -25,6 +25,13 @@
 | P9 | Ph17+18 | Docs, `evaluate.py`, Vercel deploy | All (P1–P8) | DONE | `p9-docs-eval-deploy` | 2026-12-22 |
 | P10 | Authentication | Login, Argon2id/JWT auth, RBAC, `/login` & `/users` UI | All (P1–P9) | DONE | `p10-auth-login` | 2026-12-23 |
 | P11 | Two-way bot | Isolated two-way Telegram bot (`getUpdates`, watcher, reports, `/telegram-bot` UI) | — | DONE | `p11-telegram-bot` | 2026-12-27 |
+| P12 | Sidebar & pages | Grouped sidebar, Ctrl+K auth fix, `ops_api`, Review Queue, Near-Misses, Hotspots, Cameras, Alerts Center, System Health, Audit Log, Evaluation, Privacy, 404 | — | DONE | `p12-sidebar-pages` | 2026-12-27 |
+| P13 | Tier 2 UX polish | Design tokens, Tier 1 UI primitives, Overview / Incidents & Detail / Settings / Live Monitoring polish | P12 | DONE | `p13-ux-polish` | 2026-12-27 |
+
+## Sidebar, Pages & Tier 2 UX Polish verification (2026-12-27)
+- Frontend: `npm run typecheck` (`0` errors), `npm test -- --run` (`36` files, `427` tests passed), `npm run build` (client + SSR prerender `15,258` chars), `dist/` secret scan clean.
+- Backend: `pytest tests/test_ops_api.py tests/test_auth.py -q` (`10 passed`); full `pytest -q` with flags OFF (`189 passed, 1 failed` on pre-existing `tests/test_api_phase2.py::test_webcam_stream_detects_a_crash_and_requires_a_location` where `clip_url` stayed `None` — `ws_jobs.py`/`evidence.py` were untouched since `pre-sidebar`); `scripts/benchmark.py` (`85.48 ms` flags OFF / `102.66 ms` inspect ON).
+- Live Chromium visual render & automated `axe-core` / Lighthouse audit: `NOT VERIFIED` (no headless Chrome DevTools / `axe-core` dependency installed); WCAG AA contrast >= 4.5:1 verified programmatically across both themes via `tokens.test.ts` + `primitives.test.tsx`.
 
 ## Telegram verification (2026-12-22)
 - Secret scan: repo & full `git log --all -p` clean (token present only in gitignored `backend/.env`).

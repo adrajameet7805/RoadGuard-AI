@@ -137,6 +137,19 @@ export interface AnalyticsDistributions {
   confidence_note: string;
 }
 
+export interface EvaluationModeMetrics {
+  available?: boolean;
+  status?: string;
+  reason?: string;
+  how_to_train?: string;
+  accuracy?: number | null;
+  precision?: number | null;
+  recall?: number | null;
+  f1_score?: number | null;
+  false_alarms_per_hour?: number | null;
+  confusion_matrix?: { tp: number; fp: number; fn: number; tn: number };
+}
+
 export interface EvaluationResult {
   available: boolean;
   reason?: string;
@@ -144,13 +157,18 @@ export interface EvaluationResult {
   dataset_name?: string;
   run_date?: string;
   evaluated_at?: string;
-  accuracy?: number;
-  precision?: number;
-  recall?: number;
-  f1_score?: number;
-  false_alarms_per_hour?: number;
+  accuracy?: number | null;
+  precision?: number | null;
+  recall?: number | null;
+  f1_score?: number | null;
+  false_alarms_per_hour?: number | null;
   confusion_matrix?: { tp: number; fp: number; fn: number; tn: number };
   sample_size?: number;
+  comparison?: {
+    rules_only?: EvaluationModeMetrics;
+    rules_plus_finetuned?: EvaluationModeMetrics;
+  };
+  by_mode?: Record<string, EvaluationModeMetrics>;
 }
 
 export interface AppSettings {

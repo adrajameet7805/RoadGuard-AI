@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Maximize2, Minimize2, OctagonX, RotateCcw, TriangleAlert } from "lucide-react";
+import { Loader2, Maximize2, Minimize2, OctagonX, RefreshCw, RotateCcw, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AlertCard } from "./AlertCard";
 import { AnalysisProgress } from "./AnalysisProgress";
 import { EventTimeline } from "./EventTimeline";
@@ -33,6 +34,30 @@ function StatusPill({ kind }: { kind: "waiting" | "analysing" | "completed" | "f
   } as const;
   const [cls, label] = map[kind];
   return <span role="status" className={`${pill} ${cls}`}>{kind === "analysing" && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}{label}</span>;
+}
+
+function StreamConnPill({ jobStatus, finished, failed }: { jobStatus: string; finished: boolean; failed: boolean }) {
+  if (finished || failed) {
+    return (
+      <span className={`${pill} border-line bg-elevated text-muted`} aria-label="Stream connection state">
+        <WifiOff className="size-3" aria-hidden="true" /> {finished ? "Stream finished" : "Stream stopped"}
+      </span>
+    );
+  }
+  const connected = jobStatus === "live";
+  return (
+    <span
+      className={`${pill} ${
+        connected
+          ? "border-success/40 bg-success/15 text-success-text"
+          : "border-warning/40 bg-warning/15 text-warning-text"
+      }`}
+      aria-label="Stream connection state"
+    >
+      <Wifi className="size-3" aria-hidden="true" />
+      {connected ? "Connected" : "Connecting"}
+    </span>
+  );
 }
 
 /** One analysed (or still-being-analysed) video: live preview while it runs, a synced review player when it is done. */
@@ -98,7 +123,17 @@ export function JobMonitor({ jobId }: { jobId: string }) {
     if (await review.decide(id, s)) toast.push({ tone: s === "confirmed" ? "danger" : "info", title: s === "confirmed" ? "Incident confirmed" : "Marked as a false alarm", description: "Saved to the incident's history." });
   };
 
-  if (loading && !upload) return <div className="grid gap-6 lg:grid-cols-3" aria-busy="true"><Skeleton className="aspect-video lg:col-span-2" /><Skeleton className="h-96" /></div>;
+  if (loading && !upload) {
+    return (
+      <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading live monitor">
+        <Skeleton className="h-12 w-72" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="aspect-video lg:col-span-2" />
+          <Skeleton className="h-96" />
+        </div>
+      </div>
+    );
+  }
   if (loadError && !upload) {
     return (
       <Card role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
@@ -126,10 +161,24 @@ export function JobMonitor({ jobId }: { jobId: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SourceBadge source={source} />
+          {!simulated && upload && <StatusBadge kind="confirmed" label="Real feed" className="border-success/40 bg-success/10 text-success-text" />}
           {upload?.is_sample && <SampleBadge />}
+          <StreamConnPill jobStatus={job.status} finished={finished} failed={Boolean(failedStatus)} />
           <StatusPill kind={phaseKind} />
         </div>
       </header>
+
+      {!finished && !failedStatus && job.status === "connecting" && upload && (upload.status === "processing" || upload.status === "queued") && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-text"
+        >
+          <span>Live WebSocket stream is reconnecting — status polling remains active until live frames resume.</span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+            <RefreshCw className="size-3" aria-hidden="true" /> Reconnect stream
+          </Button>
+        </div>
+      )}
 
       {simulated && (
         <p role="note" className="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-text">

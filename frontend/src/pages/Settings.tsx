@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Download, Monitor, Moon, Send, Sun, Trash2, TriangleAlert } from "lucide-react";
+import { Download, Monitor, Moon, RotateCcw, Search, Send, Sun, Trash2, X } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { Modal } from "@/components/ui/Modal";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { CameraManager } from "@/components/settings/CameraManager";
@@ -49,6 +51,7 @@ export function Settings() {
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
   const [clearResult, setClearResult] = useState<string | null>(null);
+  const [sectionQuery, setSectionQuery] = useState("");
 
   useEffect(() => {
     if (!config) return;
@@ -88,12 +91,13 @@ export function Settings() {
   if (loading && !draft) {
     return (
       <div className="mx-auto flex max-w-4xl flex-col gap-6" aria-busy="true" aria-label="Loading settings">
-        <div>
-          <h1 className="text-xl font-semibold">Settings</h1>
-          <p className="mt-1 text-sm text-fg-2">Detection rules, upload limits, cameras, notifications, and data tools.</p>
-        </div>
-        <Skeleton className="h-64" />
-        <Skeleton className="h-48" />
+        <PageHeader
+          title="Settings"
+          description="Detection rules, upload limits, cameras, notifications, and data tools."
+        />
+        <Skeleton className="h-56" />
+        <Skeleton className="h-44" />
+        <Skeleton className="h-44" />
       </div>
     );
   }
@@ -101,15 +105,13 @@ export function Settings() {
   if (error && !draft) {
     return (
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <div>
-          <h1 className="text-xl font-semibold">Settings</h1>
-        </div>
-        <Card role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-          <TriangleAlert className="size-6 text-danger-text" aria-hidden="true" />
-          <p className="text-sm font-medium">Settings could not be loaded</p>
-          <p className="max-w-md text-sm text-fg-2">{error}. Check that the backend is running on port 8000.</p>
-          <Button onClick={() => void refetch()}>Try again</Button>
-        </Card>
+        <PageHeader title="Settings" />
+        <ErrorState
+          title="Settings could not be loaded"
+          reason={`${error}. Check that the backend is running on port 8000.`}
+          onRetry={() => void refetch()}
+          retryLabel="Try again"
+        />
       </div>
     );
   }
@@ -117,6 +119,13 @@ export function Settings() {
   if (!draft || !config) return null;
 
   const specs = config.specs;
+  const qNorm = sectionQuery.trim().toLowerCase();
+  const showSection = (terms: string[]) => !qNorm || terms.some((t) => t.toLowerCase().includes(qNorm));
+  const isDirty = Boolean(
+    clearToken ||
+    tokenInput.trim() ||
+    JSON.stringify(draft) !== JSON.stringify(config.values)
+  );
 
   const toggleExt = (ext: string) => {
     setDraft((prev) => {
@@ -282,14 +291,36 @@ export function Settings() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">Settings</h1>
-        <p className="mt-1 text-sm text-fg-2">
-          Configure rule thresholds, upload limits, saved cameras, Telegram alerts, and local data tools.
-        </p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description="Configure rule thresholds, upload limits, saved cameras, Telegram alerts, and local data tools."
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Filter settings sections"
+              value={sectionQuery}
+              onChange={(e) => setSectionQuery(e.target.value)}
+              placeholder="Filter sections..."
+              className="h-9 w-full rounded-sm border border-line-strong bg-card pl-8 pr-8 text-sm text-fg placeholder:text-muted focus:border-primary focus:outline-none"
+            />
+            {sectionQuery && (
+              <button
+                type="button"
+                aria-label="Clear section filter"
+                onClick={() => setSectionQuery("")}
+                className="absolute right-2 top-2 rounded-sm p-0.5 text-muted hover:text-fg"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        }
+      />
 
       <form onSubmit={handleSave} className="flex flex-col gap-6">
+        {showSection(["detection", "review", "rules", "sensitivity", "persistence", "cooldown", "signals", "frame", "width"]) && (
         <Card>
           <CardHeader>
             <CardTitle>Detection &amp; review rules</CardTitle>
@@ -324,7 +355,9 @@ export function Settings() {
             {numField("false_alarm_countdown_seconds")}
           </div>
         </Card>
+        )}
 
+        {showSection(["upload", "limits", "formats", "video", "extensions", "mb"]) && (
         <Card>
           <CardHeader>
             <CardTitle>Upload limits &amp; formats</CardTitle>
@@ -355,7 +388,9 @@ export function Settings() {
             </div>
           </div>
         </Card>
+        )}
 
+        {showSection(["appearance", "theme", "dark", "light", "sound", "notification"]) && (
         <Card>
           <CardHeader>
             <CardTitle>Appearance &amp; sound</CardTitle>
@@ -406,7 +441,9 @@ export function Settings() {
             </label>
           </div>
         </Card>
+        )}
 
+        {showSection(["telegram", "alerts", "notifications", "bot", "token", "chat"]) && (
         <Card>
           <CardHeader>
             <CardTitle>Telegram alerts</CardTitle>
@@ -504,8 +541,9 @@ export function Settings() {
             </div>
           </div>
         </Card>
+        )}
 
-        {flags.discord_alerts?.enabled && (
+        {flags.discord_alerts?.enabled && showSection(["discord", "alerts", "notifications", "webhook"]) && (
           <Card>
             <CardHeader>
               <CardTitle>Discord alerts</CardTitle>
@@ -554,7 +592,7 @@ export function Settings() {
           </Card>
         )}
 
-        {flags.dual_detector?.enabled && (
+        {flags.dual_detector?.enabled && showSection(["dual", "detector", "model", "yolo", "weights"]) && (
           <Card>
             <CardHeader>
               <CardTitle>Dual-detector model</CardTitle>
@@ -584,7 +622,7 @@ export function Settings() {
           </Card>
         )}
 
-        {flags.anpr_privacy?.enabled && (
+        {flags.anpr_privacy?.enabled && showSection(["anpr", "privacy", "plate", "retention", "purge"]) && (
           <Card>
             <CardHeader>
               <CardTitle>ANPR &amp; privacy controls</CardTitle>
@@ -636,15 +674,44 @@ export function Settings() {
           </Card>
         )}
 
-        <div className="flex items-center justify-end gap-3">
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving settings..." : "Save settings"}
-          </Button>
+        <div
+          role="region"
+          aria-label="Save settings bar"
+          className={`sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 shadow-md backdrop-blur ${
+            isDirty ? "border-warning/50 bg-card/95" : "border-line bg-card/95"
+          }`}
+        >
+          <span className={`text-xs ${isDirty ? "font-medium text-warning-text" : "text-muted"}`}>
+            {isDirty ? "You have unsaved changes." : "All settings match saved server configuration."}
+          </span>
+          <div className="flex items-center gap-2">
+            {isDirty && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={() => {
+                  setDraft(config.values);
+                  setTokenInput("");
+                  setClearToken(false);
+                  setFieldErrors({});
+                  setPreference(config.values.theme);
+                }}
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" /> Discard
+              </Button>
+            )}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving settings..." : "Save settings"}
+            </Button>
+          </div>
         </div>
       </form>
 
-      <CameraManager />
+      {showSection(["camera", "cameras", "calibration", "speed", "gps"]) && <CameraManager />}
 
+      {showSection(["data", "management", "demo", "clear", "export", "sqlite", "database", "backup"]) && (
       <Card>
         <CardHeader>
           <CardTitle>Data management</CardTitle>
@@ -685,8 +752,9 @@ export function Settings() {
           </div>
         </div>
       </Card>
+      )}
 
-      {Object.keys(flags).length > 0 && (
+      {Object.keys(flags).length > 0 && showSection(["flags", "experimental", "feature", "env"]) && (
         <Card>
           <CardHeader>
             <CardTitle>Experimental feature flags (env-controlled)</CardTitle>

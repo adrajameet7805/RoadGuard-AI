@@ -60,6 +60,12 @@ export function WebcamMonitor({ state, videoRef, onStop }: Props) {
           <SourceBadge source="webcam" />
           <span role="status" className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-elevated px-2 py-1 text-xs font-semibold text-fg-2">
             {starting && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
+            {!starting && (
+              <span
+                className={`size-2 rounded-full ${state.status === "live" ? "bg-success" : "bg-danger"}`}
+                aria-hidden="true"
+              />
+            )}
             {state.status === "live" ? "Live" : state.status === "error" ? "Stopped" : state.status === "requesting" ? "Waiting for camera permission" : "Connecting"}
           </span>
           <Button variant="secondary" size="sm" onClick={onStop}><Square className="size-3.5" aria-hidden="true" /> Stop webcam</Button>

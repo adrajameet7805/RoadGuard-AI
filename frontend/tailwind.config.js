@@ -23,6 +23,7 @@ export default {
         danger: { DEFAULT: v("danger"), text: v("danger-text"), solid: v("danger-solid"), "solid-hover": v("danger-solid-hover") },
         warning: { DEFAULT: v("warning"), text: v("warning-text") },
         success: { DEFAULT: v("success"), text: v("success-text") },
+        info: { DEFAULT: v("info"), text: v("info-text") },
         "on-solid": v("on-solid"),
         fg: { DEFAULT: v("text"), 2: v("text-2") },
         muted: v("muted"),
@@ -54,13 +55,17 @@ export default {
         22: "88px",
       },
       borderRadius: {
+        xs: "4px",
         sm: "8px",
         md: "12px",
         lg: "16px",
+        xl: "20px",
       },
       boxShadow: {
         // Used sparingly: popovers, modals, toasts — never on static cards
+        subtle: "var(--shadow-sm)",
         elevate: "var(--shadow-elevate)",
+        "elevate-lg": "var(--shadow-lg)",
         ring: "0 0 0 1px rgb(var(--c-primary) / 0.5)",
       },
       keyframes: {

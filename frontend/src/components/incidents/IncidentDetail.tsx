@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Copy, ExternalLink, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { HonestLabel } from "@/components/ui/HonestLabel";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SampleBadge, SourceBadge } from "@/components/live/SourceBadge";
 import { useAuth } from "@/hooks/useAuth";
@@ -85,13 +86,38 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         {incident.source_type && <SourceBadge source={incident.source_type} />}
       </div>
 
-      {snapshotSrc && !snapFailed
-        ? <img src={snapshotSrc} alt={`Evidence snapshot of the ${a.shortLabel} incident, with the vehicles involved outlined in red`} onError={() => setSnapFailed(true)} className="w-full rounded-md border border-line bg-elevated object-contain" />
-        : <p className="rounded-md border border-dashed border-line px-4 py-10 text-center text-sm text-muted">Snapshot not available.</p>}
+      <section aria-label="Evidence" className="flex flex-col gap-3 rounded-md border border-line bg-elevated/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Evidence</h3>
+          <div className="flex items-center gap-3 text-xs">
+            {snapshotSrc && !snapFailed && (
+              <a
+                href={snapshotSrc}
+                download={`incident-${incident.id.slice(0, 8)}-snapshot.jpg`}
+                className="inline-flex items-center gap-1 rounded-sm text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Download className="size-3" aria-hidden="true" /> Snapshot
+              </a>
+            )}
+            {clipSrc && !clipFailed && (
+              <a
+                href={clipSrc}
+                download={`incident-${incident.id.slice(0, 8)}-clip.mp4`}
+                className="inline-flex items-center gap-1 rounded-sm text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Download className="size-3" aria-hidden="true" /> Clip
+              </a>
+            )}
+          </div>
+        </div>
+        {snapshotSrc && !snapFailed
+          ? <img src={snapshotSrc} alt={`Evidence snapshot of the ${a.shortLabel} incident, with the vehicles involved outlined in red`} onError={() => setSnapFailed(true)} className="w-full rounded-md border border-line bg-elevated object-contain" />
+          : <p className="rounded-md border border-dashed border-line px-4 py-10 text-center text-sm text-muted">Snapshot not available.</p>}
 
-      {clipSrc && !clipFailed
-        ? <video src={clipSrc} controls preload="metadata" aria-label="Evidence clip" onError={() => setClipFailed(true)} className="w-full rounded-md bg-black" />
-        : <p className="text-xs text-muted">{clipSrc ? "The evidence clip could not be played in this browser." : "Evidence clip: not available for this incident."}</p>}
+        {clipSrc && !clipFailed
+          ? <video src={clipSrc} controls preload="metadata" aria-label="Evidence clip" onError={() => setClipFailed(true)} className="w-full rounded-md bg-black" />
+          : <p className="text-xs text-muted">{clipSrc ? "The evidence clip could not be played in this browser." : "Evidence clip: not available for this incident."}</p>}
+      </section>
 
       <section aria-label="Why this was flagged">
         <h3 className="mb-2 text-sm font-semibold">Why this was flagged</h3>
@@ -106,6 +132,9 @@ export function IncidentDetail({ incident, history, loading, error, historyError
                 <li key={c} className="rounded-sm border border-line bg-elevated px-2 py-0.5 text-xs text-fg">{c}</li>
               ))}
             </ul>
+            <div className="mt-1.5">
+              <HonestLabel variant="unverified_auto" compact />
+            </div>
           </div>
         )}
         {a.explanation
@@ -127,7 +156,7 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         )}
       </section>
 
-      <section aria-label="Details">
+      <section aria-label="Details" className="rounded-md border border-line bg-elevated/30 p-4">
         <h3 className="mb-2 text-sm font-semibold">Details</h3>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div className="col-span-2"><dt className="text-xs text-muted">ID</dt>
@@ -222,7 +251,29 @@ export function IncidentDetail({ incident, history, loading, error, historyError
         </dl>
       </section>
 
-      <section aria-label="Decision">
+      <section aria-label="Action history" className="rounded-md border border-line bg-elevated/30 p-4">
+        <h3 className="mb-2 text-sm font-semibold">Action history</h3>
+        {historyError ? <p role="alert" className="text-sm text-danger-text">The history could not be loaded: {historyError}</p>
+          : history == null ? <p role="status" className="text-sm text-muted">Loading...</p>
+          : history.length === 0 ? <p className="text-sm text-muted">No actions have been recorded for this incident. (Incidents created before the audit trail was added have none.)</p>
+          : (
+            <ol className="flex flex-col gap-3 border-l border-line pl-4">
+              {history.map((h) => {
+                const t = parseServerDate(h.created_at);
+                return (
+                  <li key={h.id} className="relative">
+                    <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-line-strong" aria-hidden="true" />
+                    <p className="text-sm text-fg">{ACTION_TEXT[h.action] ?? h.action}</p>
+                    <p className="text-xs text-muted">{h.actor === "system" ? "System" : "Operator"} · {t ? t.toLocaleString([], { dateStyle: "medium", timeStyle: "medium" }) : "Not available"}</p>
+                    {h.note && <p className="mt-0.5 text-xs text-fg-2">“{h.note}”</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+      </section>
+
+      <section aria-label="Decision" className="sticky bottom-0 z-10 -mx-5 border-t border-line bg-card/95 px-5 py-3 backdrop-blur">
         <h3 className="mb-2 text-sm font-semibold">Decision</h3>
         {actionError && <p role="alert" className="mb-2 rounded-sm border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger-text">{actionError}</p>}
         {!decided ? (
@@ -243,28 +294,6 @@ export function IncidentDetail({ incident, history, loading, error, historyError
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onDecide("pending_review")}><RotateCcw className="size-3.5" aria-hidden="true" /> Reopen for review</Button>
           </div>
         )}
-      </section>
-
-      <section aria-label="Action history">
-        <h3 className="mb-2 text-sm font-semibold">Action history</h3>
-        {historyError ? <p role="alert" className="text-sm text-danger-text">The history could not be loaded: {historyError}</p>
-          : history == null ? <p role="status" className="text-sm text-muted">Loading...</p>
-          : history.length === 0 ? <p className="text-sm text-muted">No actions have been recorded for this incident. (Incidents created before the audit trail was added have none.)</p>
-          : (
-            <ol className="flex flex-col gap-3 border-l border-line pl-4">
-              {history.map((h) => {
-                const t = parseServerDate(h.created_at);
-                return (
-                  <li key={h.id} className="relative">
-                    <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-line-strong" aria-hidden="true" />
-                    <p className="text-sm text-fg">{ACTION_TEXT[h.action] ?? h.action}</p>
-                    <p className="text-xs text-muted">{h.actor === "system" ? "System" : "Operator"} · {t ? t.toLocaleString([], { dateStyle: "medium", timeStyle: "medium" }) : "Not available"}</p>
-                    {h.note && <p className="mt-0.5 text-xs text-fg-2">“{h.note}”</p>}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
       </section>
     </div>
   );

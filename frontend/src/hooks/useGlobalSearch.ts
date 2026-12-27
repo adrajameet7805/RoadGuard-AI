@@ -46,9 +46,10 @@ export function useGlobalSearch(query: string, active: boolean): SearchState {
     const ctrl = new AbortController();
     const t = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/incidents?search=${encodeURIComponent(q)}&page_size=5`, { signal: ctrl.signal });
-        if (!res.ok) throw new Error(`The server answered ${res.status}`);
-        const data = (await res.json()) as IncidentListResponse;
+        const data = await api.get<IncidentListResponse>(
+          `/api/incidents?search=${encodeURIComponent(q)}&page_size=5`,
+          { signal: ctrl.signal }
+        );
         setIncidents(data.items);
         setLoading(false);
       } catch (e) {

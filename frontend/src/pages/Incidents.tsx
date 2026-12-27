@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FileText, ShieldQuestion, Table2, TriangleAlert } from "lucide-react";
+import { FileText, ShieldQuestion, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Drawer } from "@/components/ui/Drawer";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { IncidentFilters } from "@/components/incidents/IncidentFilters";
@@ -85,16 +87,16 @@ export function Incidents() {
   const close = () => { const n = new URLSearchParams(sp); n.delete("open"); setSp(n, { replace: true }); };
 
   const header = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold">Incidents</h1>
-        <p className="mt-1 text-sm text-fg-2">Every detection, with the reason it was flagged and what was decided.</p>
-      </div>
-      <div className="flex gap-2">
-        <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/csv"), "_blank")}><Table2 className="size-4" aria-hidden="true" /> CSV</Button>
-        <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/pdf"), "_blank")}><FileText className="size-4" aria-hidden="true" /> PDF report</Button>
-      </div>
-    </div>
+    <PageHeader
+      title="Incidents"
+      description="Every detection, with the reason it was flagged and what was decided."
+      actions={
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/csv"), "_blank")}><Table2 className="size-4" aria-hidden="true" /> CSV</Button>
+          <Button variant="secondary" size="sm" onClick={() => window.open(downloadUrl("/api/incidents/export/pdf"), "_blank")}><FileText className="size-4" aria-hidden="true" /> PDF report</Button>
+        </div>
+      }
+    />
   );
 
   const clear = () => setSp(toSearchParams({ ...DEFAULT_QUERY, sort: query.sort, dir: query.dir, size: query.size }, sp));
@@ -103,14 +105,16 @@ export function Incidents() {
 
   let body;
   if (rangeError) body = <p className="py-12 text-center text-sm text-muted">Fix the date range to see incidents.</p>;
-  else if (loading && !data) body = <div aria-busy="true" aria-label="Loading incidents" className="flex flex-col gap-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14" />)}</div>;
+  else if (loading && !data) body = <div aria-busy="true" aria-label="Loading incidents" className="flex flex-col gap-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14" />)}</div>;
   else if (error && !data) {
     body = (
-      <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-        <TriangleAlert className="size-6 text-danger-text" aria-hidden="true" />
-        <p className="text-sm font-medium">The incidents could not be loaded</p>
-        <p className="max-w-md text-sm text-fg-2">{error}. Check that the backend is running on port 8000.</p>
-        <Button onClick={() => void refetch()}>Try again</Button>
+      <div className="p-4">
+        <ErrorState
+          title="The incidents could not be loaded"
+          reason={`${error}. Check that the backend is running on port 8000.`}
+          onRetry={() => void refetch()}
+          retryLabel="Try again"
+        />
       </div>
     );
   } else if (data && data.total === 0) {

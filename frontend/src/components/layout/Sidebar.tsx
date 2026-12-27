@@ -1,6 +1,8 @@
+import { motion } from "framer-motion";
 import { PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { NavList } from "./NavList";
+import { SidebarFooter } from "./SidebarFooter";
 import { cn } from "@/lib/cn";
 
 export function Brand({ collapsed = false }: { collapsed?: boolean }) {
@@ -24,10 +26,13 @@ interface Props { collapsed: boolean; onToggle: () => void }
 /** Desktop/tablet sidebar. Below the md breakpoint it is replaced by MobileNav. */
 export function Sidebar({ collapsed, onToggle }: Props) {
   return (
-    <aside
+    <motion.aside
       aria-label="Sidebar"
+      initial={false}
+      animate={{ width: collapsed ? 72 : 256 }}
+      transition={{ duration: 0.18, ease: "easeOut" }}
       className={cn(
-        "hidden shrink-0 flex-col border-r border-line bg-sidebar py-4 transition-[width] duration-200 ease-out md:flex",
+        "hidden shrink-0 flex-col border-r border-line bg-sidebar py-4 md:flex",
         collapsed ? "w-[72px] px-2" : "w-64 px-3"
       )}
     >
@@ -35,14 +40,15 @@ export function Sidebar({ collapsed, onToggle }: Props) {
         <Brand collapsed={collapsed} />
       </div>
 
-      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-6">
-        <NavList collapsed={collapsed} groups={["Monitor", "Manage"]} />
+      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-5 overflow-y-auto">
+        <NavList collapsed={collapsed} groups={["Monitor", "Review", "Analyze", "Manage"]} />
       </nav>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-line pt-3">
         <nav aria-label="System navigation" className="flex flex-col gap-0.5">
           <NavList collapsed={collapsed} groups={["System"]} />
         </nav>
+        <SidebarFooter collapsed={collapsed} />
         <button
           type="button"
           onClick={onToggle}
@@ -58,6 +64,6 @@ export function Sidebar({ collapsed, onToggle }: Props) {
           {!collapsed && <span>Collapse</span>}
         </button>
       </div>
-    </aside>
+    </motion.aside>
   );
 }

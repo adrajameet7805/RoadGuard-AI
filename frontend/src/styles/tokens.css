@@ -37,6 +37,7 @@ html.dark {
   --c-danger: 239 68 68;           /* #EF4444 */
   --c-warning: 245 158 11;         /* #F59E0B */
   --c-success: 16 185 129;         /* #10B981 */
+  --c-info: 14 165 233;            /* #0EA5E9 */
 
   /* the same hues, tuned to read as text on every surface */
   --c-primary-text: 96 165 250;    /* #60A5FA */
@@ -44,6 +45,7 @@ html.dark {
   --c-danger-text: 248 113 113;    /* #F87171 */
   --c-warning-text: 245 158 11;    /* #F59E0B */
   --c-success-text: 16 185 129;    /* #10B981 */
+  --c-info-text: 56 189 248;       /* #38BDF8 */
 
   /* filled buttons (white label) */
   --c-primary-solid: 37 99 235;        /* #2563EB */
@@ -57,7 +59,9 @@ html.dark {
   --c-text-2: 203 213 225;         /* #CBD5E1 secondary text (derived) */
   --c-muted: 148 163 184;          /* #94A3B8 */
 
+  --shadow-sm: 0 2px 8px -2px rgb(2 6 18 / 0.35);
   --shadow-elevate: 0 12px 32px -8px rgb(2 6 18 / 0.6);
+  --shadow-lg: 0 20px 44px -12px rgb(2 6 18 / 0.72);
 }
 
 html.light {
@@ -77,12 +81,14 @@ html.light {
   --c-danger: 220 38 38;           /* #DC2626 */
   --c-warning: 180 83 9;           /* #B45309 */
   --c-success: 4 120 87;           /* #047857 */
+  --c-info: 2 132 199;             /* #0284C7 */
 
   --c-primary-text: 29 78 216;     /* #1D4ED8 */
   --c-secondary-text: 109 40 217;  /* #6D28D9 */
   --c-danger-text: 185 28 28;      /* #B91C1C */
   --c-warning-text: 146 64 14;     /* #92400E */
   --c-success-text: 6 95 70;       /* #065F46 */
+  --c-info-text: 3 105 161;        /* #0369A1 */
 
   --c-primary-solid: 37 99 235;
   --c-primary-solid-hover: 29 78 216;
@@ -94,5 +100,7 @@ html.light {
   --c-text-2: 51 65 85;            /* #334155 */
   --c-muted: 71 85 105;            /* #475569 */
 
+  --shadow-sm: 0 2px 8px -2px rgb(15 23 42 / 0.08);
   --shadow-elevate: 0 12px 32px -8px rgb(15 23 42 / 0.18);
+  --shadow-lg: 0 20px 44px -12px rgb(15 23 42 / 0.22);
 }
