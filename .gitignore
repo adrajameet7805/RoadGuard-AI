@@ -8,8 +8,7 @@ __pycache__/
 venv/
 build/
 *.db
-*.db.bak*
-*.db.*.bak
+*.db.*
 *.bak
 *.sqlite
 *.sqlite3

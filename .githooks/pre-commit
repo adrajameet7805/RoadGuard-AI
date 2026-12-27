@@ -9,19 +9,19 @@ if [[ -z "$staged_files" ]]; then
   exit 0
 fi
 
-# 1) Block staged .env or database files (allowing *.env.example)
+# 1) Block staged .env, database, or backup files (allowing *.env.example)
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   case "$f" in
     *.env.example) ;;
-    *.env|*.env.*|*/.env|*/.env.*|*.db|*.db.bak*|*.db.*.bak|*.bak|*.sqlite|*.sqlite3)
+    *.env|*.env.*|*/.env|*/.env.*|*.db|*.db.*|*.bak|*.sqlite|*.sqlite3)
       echo "ERROR [pre-commit]: Refusing to commit sensitive/runtime file: $f" >&2
       exit 1
       ;;
   esac
 done <<< "$staged_files"
 
-# 2) Scan added diff lines for Telegram bot tokens or Discord webhooks
+# 2) Scan added diff lines for Telegram tokens/chat IDs, Discord webhooks, or env secret assignments
 added_diff="$(git diff --cached --unified=0 -- . ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' || true)"
 if [[ -z "$added_diff" ]]; then
   exit 0
@@ -33,19 +33,14 @@ if echo "$added_diff" | grep -Eq '[0-9]{8,10}:[A-Za-z0-9_-]{35}'; then
 fi
 
 if echo "$added_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+'; then
-  # Allow synthetic test fixtures only inside backend/tests/
-  non_test_diff="$(git diff --cached --unified=0 -- . ':(exclude)backend/tests/*' ':(exclude).githooks/pre-commit' | grep '^+' | grep -v '^+++' || true)"
-  if echo "$non_test_diff" | grep -Eiq 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+'; then
-    echo "ERROR [pre-commit]: Possible Discord webhook URL detected in staged diff. Commit aborted." >&2
-    exit 1
-  fi
+  echo "ERROR [pre-commit]: Possible Discord webhook URL detected in staged diff. Commit aborted." >&2
+  exit 1
 fi
 
-# 3) Block literal Telegram chat ID / token / webhook / auth-secret assignments outside tests/examples
-non_test_non_example="$(git diff --cached --unified=0 -- . ':(exclude)backend/tests/*' ':(exclude).githooks/pre-commit' ':(exclude)*.env.example' | grep '^+' | grep -v '^+++' || true)"
-if echo "$non_test_non_example" | grep -Eiq '(TELEGRAM_BOT_TOKEN|TELEGRAM_CHAT_ID|DISCORD_WEBHOOK_URL|ROADGUARD_AUTH_SECRET)\s*=\s*["'\'']?[0-9A-Za-z:_-]{5,}'; then
-  if ! echo "$non_test_non_example" | grep -Eiq '(your-|example|placeholder|dummy|fake|<|export )'; then
-    echo "ERROR [pre-commit]: Possible literal credential assignment detected in staged diff. Commit aborted." >&2
+if echo "$added_diff" | grep -Eq '(TELEGRAM_BOT_TOKEN|TELEGRAM_CHAT_ID|DISCORD_WEBHOOK_URL|ROADGUARD_AUTH_SECRET)[[:space:]]*=[[:space:]]*["'\'']?[^"'\''[:space:]<][^[:space:]]+'; then
+  non_placeholder="$(echo "$added_diff" | grep -E '(TELEGRAM_BOT_TOKEN|TELEGRAM_CHAT_ID|DISCORD_WEBHOOK_URL|ROADGUARD_AUTH_SECRET)[[:space:]]*=[[:space:]]*["'\'']?[^"'\''[:space:]<]' | grep -Ev '<your-|example|dummy|placeholder|FAKE_|\"\"|'\'''\''|\$\{' || true)"
+  if [[ -n "$non_placeholder" ]]; then
+    echo "ERROR [pre-commit]: Non-empty secret env assignment detected in staged diff. Commit aborted." >&2
     exit 1
   fi
 fi
