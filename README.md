@@ -34,7 +34,7 @@
 <a href="#how-it-works"><b>How it works</b></a> &nbsp;•&nbsp;
 <a href="#features"><b>Features</b></a> &nbsp;•&nbsp;
 <a href="#phase-10-feature-flags"><b>Feature flags</b></a> &nbsp;•&nbsp;
-<a href="#quick-start"><b>Quick start</b></a> &nbsp;•&nbsp;
+<a href="#quick-start"><b>How to run</b></a> &nbsp;•&nbsp;
 <a href="#alerts-setup"><b>Alerts</b></a> &nbsp;•&nbsp;
 <a href="#deployment"><b>Deploy</b></a> &nbsp;•&nbsp;
 <a href="#license"><b>License</b></a>
@@ -284,25 +284,37 @@ Nine modular capabilities, **all OFF by default**. With every flag off, the app 
 
 Detection uses **Ultralytics YOLOv8n**. Reports use **ReportLab**, maps use **Leaflet**, charts use **Recharts**, and clips are encoded with the bundled **ffmpeg** from `imageio-ffmpeg`. See the full [third-party list](#license).
 
-## Quick start
+<a id="quick-start"></a>
 
-**Prerequisites:** Python `3.10–3.12`, Node.js `18+` (20 LTS recommended), npm `9+`, about 2 GB free disk space. The first real upload downloads `yolov8n.pt` (~6 MB) automatically.
+## How to run the project
+
+**Prerequisites:** Python `3.10–3.12`, Node.js `18+` (20 LTS recommended), npm `9+`, ~2 GB free disk space. The first real video upload downloads `yolov8n.pt` (~6 MB) automatically.
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/adrajameet7805/RoadGuard-AI.git
+cd RoadGuard-AI
+```
+
+### 2. First-time setup & run (2 terminals)
 
 <details open>
 <summary><b>🪟 Windows (PowerShell)</b></summary>
 
-**Terminal 1: backend** (`http://127.0.0.1:8000`)
+**Terminal 1 — Backend API (`http://127.0.0.1:8000`)**
 ```powershell
 cd backend
 python -m venv venv
-venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+# Optional (only for PostgreSQL DATABASE_URL or local EasyOCR ANPR):
+# python -m pip install -r requirements-optional.txt
 python -m app.db.migrate
 copy .env.example .env
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-**Terminal 2: frontend** (`http://localhost:5173`)
+**Terminal 2 — Frontend UI (`http://localhost:5173`)**
 ```powershell
 cd frontend
 npm install
@@ -314,18 +326,20 @@ npm run dev
 <details>
 <summary><b>🐧 Linux / macOS (Bash)</b></summary>
 
-**Terminal 1: backend** (`http://127.0.0.1:8000`)
+**Terminal 1 — Backend API (`http://127.0.0.1:8000`)**
 ```bash
 cd backend
 python -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+# Optional (PostgreSQL or local EasyOCR ANPR):
+# python -m pip install -r requirements-optional.txt
 python -m app.db.migrate
 cp .env.example .env
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-**Terminal 2: frontend** (`http://localhost:5173`)
+**Terminal 2 — Frontend UI (`http://localhost:5173`)**
 ```bash
 cd frontend
 npm install
@@ -334,8 +348,24 @@ npm run dev
 
 </details>
 
+### 3. Open & test in your browser
+- **Web Dashboard:** Open `http://localhost:5173` (Vite proxies `/api`, `/media`, and `/ws` to `http://127.0.0.1:8000` via [`vite.config.ts`](frontend/vite.config.ts)).
+- **Backend Health Check:** `http://127.0.0.1:8000/api/health` → `{"status":"ok"}`.
+- **Interactive API Docs:** `http://127.0.0.1:8000/docs`.
+- **Quick try-out:** Go to **Upload & Analyze** → choose **Simulated demo** (no video file needed) or upload a `.mp4`/`.avi`/`.mov`/`.mkv` clip.
+- *(If `ROADGUARD_FLAG_AUTH=true` is enabled in `backend/.env`, create an admin first with `python scripts/create_admin.py`.)*
+
+### 4. Running again later (already installed)
+```powershell
+# Terminal 1 (from repo root)
+cd backend; .\venv\Scripts\Activate.ps1; python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Terminal 2 (from repo root)
+cd frontend; npm run dev
+```
+
 <details>
-<summary><b>🐳 Docker (backend image, port 7860)</b></summary>
+<summary><b>🐳 Docker option (backend container, port 7860)</b></summary>
 
 ```bash
 cd backend
@@ -346,9 +376,6 @@ docker run -p 8000:7860 --env-file .env roadguard-backend
 Open `http://127.0.0.1:8000/docs`.
 
 </details>
-
-- **Web UI:** `http://localhost:5173`. Vite proxies `/api`, `/media`, and `/ws` to `http://localhost:8000` ([`vite.config.ts`](frontend/vite.config.ts)).
-- **OpenAPI docs:** `http://127.0.0.1:8000/docs`
 
 ## Configuration
 
